@@ -13,12 +13,14 @@ jobs:
           arch: x86
 
       - name: Download and Build Plugin-SDK
+        shell: cmd
         run: |
           git clone --depth 1 https://github.com C:\plugin-sdk
           cd /d C:\plugin-sdk
           msbuild plugin.sln /p:Configuration=Release /p:Platform=Win32 /t:plugin_vc
 
       - name: Compile ManualDriveby.VC.asi
+        shell: cmd
         run: |
           cl /LD /O2 /EHsc /MT /std:c++17 /DGTAVC /D_CRT_SECURE_NO_WARNINGS /DPLUGIN_SGV_10EN ^
           /I"C:\plugin-sdk\shared" ^
