@@ -1,37 +1,38 @@
-name: Build VC ASI Fast
+name: Build VC ASI
 on: [push, workflow_dispatch]
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MinGW x86 Compiler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y g++-mingw-w64-i686 git
+      - name: Setup MSVC x86
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
 
       - name: Download and Build Plugin-SDK
+        shell: cmd
         run: |
-          git clone --depth 1 https://github.com /tmp/plugin-sdk
-          cd /tmp/plugin-sdk
-          find shared plugin_vc -name "*.cpp" > sources.txt
-          i686-w64-mingw32-g++ -c -O2 -std=c++17 -DGTAVC -D_CRT_SECURE_NO_WARNINGS -DPLUGIN_SGV_10EN \
-            -Ishared -Ishared/game -Iplugin_vc -Iplugin_vc/game_vc \
-            @sources.txt
-          i686-w64-mingw32-ar rcs libplugin_vc.a *.o
+          git clone --depth 1 https://github.com C:\plugin-sdk
+          cd /d C:\plugin-sdk
+          tools\premake\premake5.exe vs2022
+          msbuild plugin.sln /p:Configuration=Release /p:Platform=Win32 /t:plugin_vc /m
 
       - name: Compile ManualDriveby.VC.asi
+        shell: cmd
         run: |
-          i686-w64-mingw32-g++ -shared -O2 -std=c++17 -static -static-libgcc -static-libstdc++ \
-            -DGTAVC -D_CRT_SECURE_NO_WARNINGS -DPLUGIN_SGV_10EN \
-            -I/tmp/plugin-sdk/shared \
-            -I/tmp/plugin-sdk/shared/game \
-            -I/tmp/plugin-sdk/plugin_vc \
-            -I/tmp/plugin-sdk/plugin_vc/game_vc \
-            Main.cpp Settings.cpp /tmp/plugin-sdk/libplugin_vc.a \
-            -o ManualDriveby.VC.asi
+          cl /LD /O2 /EHsc /MT /std:c++latest /DGTAVC /D_CRT_SECURE_NO_WARNINGS /DPLUGIN_SGV_10EN ^
+          /I"C:\plugin-sdk" ^
+          /I"C:\plugin-sdk\shared" ^
+          /I"C:\plugin-sdk\shared\game" ^
+          /I"C:\plugin-sdk\plugin_vc" ^
+          /I"C:\plugin-sdk\plugin_vc\game_vc" ^
+          /I"C:\plugin-sdk\plugin_vc\game_vc\enums" ^
+          /I"C:\plugin-sdk\plugin_vc\game_vc\rw" ^
+          Main.cpp Settings.cpp ^
+          /link /LIBPATH:"C:\plugin-sdk\output\lib" plugin_vc.lib /OUT:ManualDriveby.VC.asi
 
       - name: Upload ASI Artifact
         uses: actions/upload-artifact@v4
