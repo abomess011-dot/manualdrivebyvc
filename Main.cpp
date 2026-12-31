@@ -44,9 +44,10 @@ struct Main
     Main()
     {
         settings.Read();
-        Events::initScriptsEvent += [] { gInstance.ResetVariables();};
-        Events::gameProcessEvent += [] { gInstance.ProcessDrivebyReload(); };
-        Events::processScriptsEvent += []{ gInstance.OnGameProcess(); };
+        Events::initScriptsEvent += [this] { this->ResetVariables(); };
+        Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
+        Events::processScriptsEvent += [this] { this->OnGameProcess(); };
+
     }
 
     void ResetVariables()
