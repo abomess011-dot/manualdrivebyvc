@@ -31,8 +31,6 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    int LockFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -49,17 +47,6 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::drawingEvent += [this] { this->OnDrawing(); };
-    }
-
-    void OnDrawing()
-    {
-        if (LockFrames > 0)
-        {
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            LockFrames--;
-        }
     }
 
     void ResetVariables()
@@ -134,10 +121,7 @@ struct Main
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0)
-        {
-            WaitFrames--;
-        }
+        if (WaitFrames > 0) { WaitFrames--; }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
@@ -268,7 +252,8 @@ struct Main
             float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+            // الانتقال السلس (1) عند الدخول في وضع التصويب
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
@@ -330,14 +315,8 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        LockFrames = 1;
-
+        // انتقال سلس ناعم عند إفلات RMB بدون أي رمشة أو قطع
         TheCamera.Restore();
-
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
         WaitFrames = 3;
         ResetVariables();
