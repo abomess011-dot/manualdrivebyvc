@@ -31,8 +31,6 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    int RestoreFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -49,19 +47,6 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::drawingEvent += [this] { this->OnCameraProcess(); };
-    }
-
-    void OnCameraProcess()
-    {
-        if (RestoreFrames > 0)
-        {
-            TheCamera.m_bJust_Switched = false;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            RestoreFrames--;
-        }
     }
 
     void ResetVariables()
@@ -332,16 +317,23 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        RestoreFrames = 2;
+        float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-        TheCamera.RestoreWithJumpCut();
+        CVehicle* veh = FindPlayerVehicle();
+        if (veh)
+        {
+            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 1, 0);
+            TheCamera.m_bLookingAtPlayer = true;
+            TheCamera.m_bLookingAtVector = false;
+        }
+        else
+        {
+            TheCamera.Restore();
+        }
 
-        TheCamera.m_bJust_Switched = false;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
 
         WaitFrames = 3;
         ResetVariables();
