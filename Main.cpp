@@ -7,7 +7,6 @@
 #include "CAnimManager.h"
 #include "extensions/ScriptCommands.h"
 #include "cDMAudio.h"
-#include <cmath>
 
 using namespace plugin;
 
@@ -33,8 +32,7 @@ struct Main
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    bool KeepAimAngle = false;
-    int IgnoreMouseFrames = 0;
+    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -128,33 +126,17 @@ struct Main
         if (WaitFrames > 0)
         {
             WaitFrames--;
+            if (RestoreSavedCam)
+            {
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+                if (WaitFrames == 0) { RestoreSavedCam = false; }
+            }
         }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
         CPad* PlayaPad = CPad::GetPad(0);
-
-        if (KeepAimAngle && !Driveby)
-        {
-            if (IgnoreMouseFrames > 0)
-            {
-                IgnoreMouseFrames--;
-            }
-
-            if (!Playa->m_bInVehicle)
-            {
-                KeepAimAngle = false;
-            }
-            else if (IgnoreMouseFrames == 0 && (std::abs(CPad::NewMouseControllerState.x) > 4.0f || std::abs(CPad::NewMouseControllerState.y) > 4.0f))
-            {
-                KeepAimAngle = false;
-            }
-            else
-            {
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            }
-        }
 
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
@@ -198,7 +180,6 @@ struct Main
     {
         if (!Driveby)
         {
-            KeepAimAngle = false;
 #ifdef GTAVC
             if (!CWorld::Players[0].m_bCanDoDriveBy) { return; }
             CWorld::Players[0].m_bCanDoDriveBy = false;
@@ -346,15 +327,14 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        KeepAimAngle = true;
-        IgnoreMouseFrames = 15;
+        RestoreSavedCam = true;
 
-        TheCamera.Restore();
+        TheCamera.RestoreWithJumpCut();
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 3;
+        WaitFrames = 1;
         ResetVariables();
     }
 
