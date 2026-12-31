@@ -123,15 +123,16 @@ struct Main
 
     void OnGameProcess()
     {
+        if (RestoreSavedCam)
+        {
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            RestoreSavedCam = false;
+        }
+
         if (WaitFrames > 0)
         {
             WaitFrames--;
-            if (RestoreSavedCam)
-            {
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-                if (WaitFrames == 0) { RestoreSavedCam = false; }
-            }
         }
 
         CPlayerPed* Playa = FindPlayerPed();
@@ -334,7 +335,7 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 10;
+        WaitFrames = 3;
         ResetVariables();
     }
 
