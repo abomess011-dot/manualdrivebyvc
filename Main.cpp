@@ -31,7 +31,17 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
+    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
+    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
+
+    uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
+#ifdef GTAVC
+    uint CrossRes1, CrossRes2;
+#else
+    uint ShootDir5;
+    uchar CrossRes1, CrossRes2;
+#endif
 
     Main()
     {
@@ -56,13 +66,48 @@ struct Main
 
         if (!init)
         {
+#ifdef GTAVC
+            ShootDir1 = patch::GetUInt(0x52D73F, true);
+            ShootDir2 = patch::GetUInt(0x5D18E8, true);
+            ShootDir3 = patch::GetUInt(0x5CDA45, true);
+            ShootDir4 = patch::GetUInt(0x5CCC15, true);
+            CamRes = patch::GetUInt(0x483BA2, true);
+            CrossRes1 = patch::GetUInt(0x5577F8, true);
+            CrossRes2 = patch::GetUInt(0x557714, true);
+#else
+            ShootDir1 = patch::GetUInt(0x4E6563, true);
+            ShootDir2 = patch::GetUInt(0x55D88C, true);
+            ShootDir3 = patch::GetUInt(0x560C26, true);
+            ShootDir4 = patch::GetUInt(0x561E64, true);
+            ShootDir5 = patch::GetUInt(0x4EDAD2, true);
+            CamRes = patch::GetUInt(0x459A7D, true);
+            CrossRes1 = patch::GetUChar(0x505628, true);
+            CrossRes2 = patch::GetUChar(0x50554D, true);
+#endif
             CamOrigZ = patch::GetFloat(CamHeight, false);
             CamOrigY = patch::GetFloat(CamDist, false);
             init = true;
         }
         else
         {
-#ifndef GTAVC
+#ifdef GTAVC
+            patch::SetUInt(0x52D73F, ShootDir1, true);
+            patch::SetUInt(0x5D18E8, ShootDir2, true);
+            patch::SetUInt(0x5CDA45, ShootDir3, true);
+            patch::SetUInt(0x5CCC15, ShootDir4, true);
+            patch::SetUInt(0x483BA2, CamRes, true);
+            patch::SetUInt(0x5577F8, CrossRes1, true);
+            patch::SetUInt(0x557714, CrossRes2, true);
+#else
+            patch::SetUInt(0x4E6563, ShootDir1, true);
+            patch::SetUInt(0x55D88C, ShootDir2, true);
+            patch::SetUInt(0x560C26, ShootDir3, true);
+            patch::SetUInt(0x561E64, ShootDir4, true);
+            patch::SetUInt(0x4EDAD2, ShootDir5, true);
+            patch::SetUInt(0x459A7D, CamRes, true);
+            patch::SetUChar(0x505628, CrossRes1, true);
+            patch::SetUChar(0x50554D, CrossRes2, true);
+
             if (Driveby) { patch::NopRestore(0x4F014A, true); }
 #endif
             patch::SetFloat(CamHeight, CamOrigZ, false);
@@ -78,7 +123,16 @@ struct Main
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0) { WaitFrames--; }
+        if (WaitFrames > 0)
+        {
+            WaitFrames--;
+            if (RestoreSavedCam)
+            {
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+                if (WaitFrames == 0) { RestoreSavedCam = false; }
+            }
+        }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
@@ -185,6 +239,27 @@ struct Main
                 }
             }
 
+#ifdef GTAVC
+            patch::SetUInt(0x52D73F, 0xFFF4816D, true);
+            patch::SetUInt(0x5D18E8, 0xFFEA3FC4, true);
+            patch::SetUInt(0x5CDA45, 0xFFEA7E67, true);
+            patch::SetUInt(0x5CCC15, 0xFFEA8C97, true);
+            patch::SetUInt(0x483BA2, 0xFFFF82E9, true);
+            patch::SetUInt(0x5577F8, 0x00020EA4, true);
+            patch::SetUInt(0x557714, 0x00020F88, true);
+#else
+            patch::SetUInt(0x4E6563, 0xFFF70EF9, true);
+            patch::SetUInt(0x55D88C, 0xFFEF9BD0, true);
+            patch::SetUInt(0x560C26, 0xFFEF6836, true);
+            patch::SetUInt(0x561E64, 0xFFEF55F8, true);
+            patch::SetUInt(0x4EDAD2, 0xFFF6998A, true);
+            patch::SetUInt(0x459A7D, 0x000064EF, true);
+            patch::SetUChar(0x505628, 0xFF, true);
+            patch::SetUChar(0x50554D, 0xFF, true);
+
+            patch::Nop(0x4F014A, 2, true);
+#endif
+
             float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
             if (!GetModuleHandleA("LCSCarCam.asi"))
             {
@@ -192,7 +267,7 @@ struct Main
             }
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
 
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
@@ -254,15 +329,16 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        RestoreSavedCam = true;
 
-        TheCamera.Restore();
+        TheCamera.RestoreWithJumpCut();
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 3;
+        WaitFrames = 2;
         ResetVariables();
     }
 
