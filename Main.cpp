@@ -325,7 +325,7 @@ struct Main
         }
 
         // إلغاء إجبار الكاميرا على العودة خلف السائق واستعادة التحكم بنعومة
-        TheCamera.RestoreWithJumpCut();
+        TheCamera.Restore();
 
         WaitFrames = 10;
         ResetVariables();
