@@ -7,6 +7,7 @@
 #include "CAnimManager.h"
 #include "extensions/ScriptCommands.h"
 #include "cDMAudio.h"
+#include <cmath>
 
 using namespace plugin;
 
@@ -33,6 +34,7 @@ struct Main
     float CamOrigY, CamOrigZ;
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
     bool KeepAimAngle = false;
+    int IgnoreMouseFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -132,11 +134,18 @@ struct Main
         if (!Playa) { return; }
         CPad* PlayaPad = CPad::GetPad(0);
 
-        // إبقاء الكاميرا في زاوية التصويب بعد إفلات RMB حتى يحرك اللاعب الماوس أو يخرج من السيارة
         if (KeepAimAngle && !Driveby)
         {
-            if (!Playa->m_bInVehicle || CPad::NewMouseControllerState.x != 0.0f || CPad::NewMouseControllerState.y != 0.0f) 
-                
+            if (IgnoreMouseFrames > 0)
+            {
+                IgnoreMouseFrames--;
+            }
+
+            if (!Playa->m_bInVehicle)
+            {
+                KeepAimAngle = false;
+            }
+            else if (IgnoreMouseFrames == 0 && (std::abs(CPad::NewMouseControllerState.x) > 4.0f || std::abs(CPad::NewMouseControllerState.y) > 4.0f))
             {
                 KeepAimAngle = false;
             }
@@ -338,6 +347,7 @@ struct Main
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
         KeepAimAngle = true;
+        IgnoreMouseFrames = 15;
 
         TheCamera.Restore();
 
