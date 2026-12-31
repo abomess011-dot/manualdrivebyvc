@@ -26,11 +26,14 @@ jobs:
 
           $inc = @(
             "/I$sdk",
+            "/I$sdk\safetyhook",
             "/I$sdk\shared",
             "/I$sdk\shared\game",
+            "/I$sdk\shared\dxsdk",
             "/I$sdk\plugin_vc",
             "/I$sdk\plugin_vc\game_vc",
-            "/I$sdk\plugin_vc\game_vc\enums"
+            "/I$sdk\plugin_vc\game_vc\enums",
+            "/I$sdk\plugin_vc\game_vc\rw"
           )
           $flags = @("/O2", "/EHsc", "/MT", "/MP", "/std:c++latest", "/DGTAVC", "/DRW", "/D_CRT_SECURE_NO_WARNINGS", "/DPLUGIN_SGV_10EN") + $inc
 
