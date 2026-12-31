@@ -39,14 +39,13 @@ jobs:
 
           $sharedSrc = Get-ChildItem -Path "$sdk\shared" -Filter *.cpp -Recurse | Select-Object -ExpandProperty FullName
           $vcSrc = Get-ChildItem -Path "$sdk\plugin_vc" -Filter *.cpp -Recurse | Select-Object -ExpandProperty FullName
-          $shSrc = Get-ChildItem -Path "$sdk\safetyhook" -Filter *.cpp -Recurse | Select-Object -ExpandProperty FullName
+          $shSrc = Get-ChildItem -Path "$sdk\safetyhook\*" -Include *.cpp, *.c -Recurse | Select-Object -ExpandProperty FullName
 
           cl /c @flags /Fo"objs_shared\\" $sharedSrc
           cl /c @flags /Fo"objs_vc\\" $vcSrc
           cl /c @flags /Fo"objs_sh\\" $shSrc
 
           cl /LD @flags Main.cpp Settings.cpp objs_shared\*.obj objs_vc\*.obj objs_sh\*.obj /link /LIBPATH:"$sdk\shared\bass" user32.lib gdi32.lib /OUT:ManualDriveby.VC.asi
-
 
       - name: Upload ASI Artifact
         uses: actions/upload-artifact@v4
