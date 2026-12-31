@@ -31,8 +31,7 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-    float SavedAlpha = 0.0f, SavedBeta = 0.0f, SavedFOV = 70.0f;
-    CVector SavedSource;
+    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
     int StabilizeFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
@@ -133,7 +132,6 @@ struct Main
         {
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV = SavedFOV;
             StabilizeFrames--;
         }
 
@@ -330,16 +328,13 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        SavedFOV = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV;
-        SavedSource = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
 
-        // استعادة مسافة الكاميرا وارتفاعها قبل تبديل وضع الكاميرا لمنع الزوم البعيد
         ResetVariables();
 
         CVehicle* veh = FindPlayerVehicle();
         if (veh)
         {
-            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 2, 0);
+            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 1, 0);
             TheCamera.m_bLookingAtPlayer = true;
             TheCamera.m_bLookingAtVector = false;
         }
@@ -348,11 +343,8 @@ struct Main
             TheCamera.Restore();
         }
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV = SavedFOV;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = SavedSource;
 
         StabilizeFrames = 4;
         WaitFrames = 3;
