@@ -58,7 +58,7 @@ struct Main
         {
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].Process();
+            TheCamera.Process();
             RestoreFrames--;
         }
     }
@@ -339,7 +339,7 @@ struct Main
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].Process();
+        TheCamera.Process();
 
         WaitFrames = 3;
         ResetVariables();
