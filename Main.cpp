@@ -135,7 +135,8 @@ struct Main
         // إبقاء الكاميرا في زاوية التصويب بعد إفلات RMB حتى يحرك اللاعب الماوس أو يخرج من السيارة
         if (KeepAimAngle && !Driveby)
         {
-            if (!Playa->m_bInVehicle || CPad::NewMouseControllerState.X != 0.0f || CPad::NewMouseControllerState.Y != 0.0f)
+            if (!Playa->m_bInVehicle || CPad::NewMouseControllerState.x != 0.0f || CPad::NewMouseControllerState.y != 0.0f) 
+                
             {
                 KeepAimAngle = false;
             }
