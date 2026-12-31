@@ -317,23 +317,29 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+         float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+         float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+         float savedDist = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fCurrentDist;
+         CVector savedSource = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
 
-        CVehicle* veh = FindPlayerVehicle();
-        if (veh)
-        {
+         CVehicle* veh = FindPlayerVehicle();
+         if (veh)
+         {
             TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 2, 0);
             TheCamera.m_bLookingAtPlayer = true;
             TheCamera.m_bLookingAtVector = false;
-        }
-        else
-        {
+         }
+         else
+         {
             TheCamera.Restore();
-        }
+         }
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
+         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
+         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
+         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
+         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fCurrentDist = savedDist;
+         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = savedSource;
+
 
         WaitFrames = 3;
         ResetVariables();
