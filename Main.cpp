@@ -319,7 +319,6 @@ struct Main
 
          float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
          float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-         float savedDist = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fCurrentDist;
          CVector savedSource = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
 
          CVehicle* veh = FindPlayerVehicle();
@@ -337,7 +336,6 @@ struct Main
          TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
          TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
          TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
-         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fCurrentDist = savedDist;
          TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = savedSource;
 
 
