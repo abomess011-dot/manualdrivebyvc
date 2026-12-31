@@ -334,7 +334,7 @@ struct Main
         CVehicle* veh = FindPlayerVehicle();
         if (veh)
         {
-            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 1, 0);
+            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 2, 0);
             TheCamera.m_bLookingAtPlayer = true;
             TheCamera.m_bLookingAtVector = false;
         }
