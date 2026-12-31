@@ -31,6 +31,8 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
+    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
+    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -47,13 +49,10 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-
     }
 
     void ResetVariables()
     {
-       
-        // restore camera collision
 #ifdef GTAVC
         patch::SetUInt(0x47C539, 0x90C840F, true);
         patch::SetUShort(0x47C53D, 0x0, true);
@@ -67,7 +66,6 @@ struct Main
 
         if (!init)
         {
-            // These are supposed to store classic axis' default hooks in memory to restore later, hopefully nothing goes wrong (everything will definitely go wrong)
 #ifdef GTAVC
             ShootDir1 = patch::GetUInt(0x52D73F, true);
             ShootDir2 = patch::GetUInt(0x5D18E8, true);
@@ -86,14 +84,12 @@ struct Main
             CrossRes1 = patch::GetUChar(0x505628, true);
             CrossRes2 = patch::GetUChar(0x50554D, true);
 #endif
-            // store initial camera offsets (just in case of some weird mod idk)
             CamOrigZ = patch::GetFloat(CamHeight, false);
             CamOrigY = patch::GetFloat(CamDist, false);
             init = true;
         }
         else
         {
-            // restore classic axis camera tomfuckery
 #ifdef GTAVC
             patch::SetUInt(0x52D73F, ShootDir1, true);
             patch::SetUInt(0x5D18E8, ShootDir2, true);
@@ -112,10 +108,8 @@ struct Main
             patch::SetUChar(0x505628, CrossRes1, true);
             patch::SetUChar(0x50554D, CrossRes2, true);
 
-            // restore crappy auto fire 1st person aiming check (why is this even in GTA 3?)
             if (Driveby) { patch::NopRestore(0x4F014A, true); }
 #endif
-            // restore camera offsets
             patch::SetFloat(CamHeight, CamOrigZ, false);
             patch::SetFloat(CamDist, CamOrigY, false);
         }
@@ -129,7 +123,16 @@ struct Main
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0) { WaitFrames--; }
+        if (WaitFrames > 0)
+        {
+            WaitFrames--;
+            if (RestoreSavedCam)
+            {
+                TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fAlpha = SavedAlpha;
+                TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fBeta = SavedBeta;
+                if (WaitFrames == 0) { RestoreSavedCam = false; }
+            }
+        }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
@@ -144,9 +147,9 @@ struct Main
         CWeapon* Wep = Playa->GetWeapon();
         CWeaponInfo* WepInfo = CWeaponInfo::GetWeaponInfo(Wep->m_eWeaponType);
 #ifdef GTAVC
-        int slot = WepInfo->m_WeaponSlot; // weapon slot is actually the weapon slot
+        int slot = WepInfo->m_WeaponSlot;
 #else
-        int slot = Wep->m_eWeaponType; // weapon slot is actually the weapon type (there aren't any weapon slots)
+        int slot = Wep->m_eWeaponType;
 #endif
 
         if (KeyPressed(settings.NextKey) && CTimer::m_snTimeInMilliseconds - SwitchDelay >= settings.KeyDelay)
@@ -162,7 +165,6 @@ struct Main
 
         if (Aiming() && WepInfo->m_eWeaponFire == WEAPON_FIRE_INSTANT_HIT && WaitFrames <= 0 && !BlacklistWep(Wep->m_eWeaponType) && !BlacklistVeh(FindPlayerVehicle()->m_nModelIndex) && !PlayaPad->GetExitVehicle())
         {
-            // ok why the fuck do I have to do this for GTA 3 specifically? because it decides not to use the switched weapon for whatever reason
 #ifdef GTA3
             Playa->m_nSelectedWepSlot = (eWeaponType)slot;
 #endif
@@ -174,19 +176,15 @@ struct Main
         }
     }
 
-    // Driveby function! We sure love the second ammendment!
-    // Did I forget to mention I hate porting shit over to other games?
     void DrivebyFunc(CPlayerPed* Playa, CPad* PlayaPad, CWeaponInfo* WepInfo)
     {
         if (!Driveby)
         {
 #ifdef GTAVC
-            // check for driveby boolean to allow driveby and disable driveby
             if (!CWorld::Players[0].m_bCanDoDriveBy) { return; }
             CWorld::Players[0].m_bCanDoDriveBy = false;
 #endif
 
-            // disable camera collision
 #ifdef GTAVC
             patch::SetUInt(0x47C539, 0x00090DE9, true);
             patch::SetUShort(0x47C53D, 0x9000, true);
@@ -197,7 +195,6 @@ struct Main
             patch::SetUShort(0x4605F7, 0x9000, true);
 #endif
 
-            // camera distance and height offsets
             if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
             {
                 patch::SetFloat(CamHeight, settings.FlyZ, false);
@@ -242,7 +239,6 @@ struct Main
                 }
             }
 
-            // classic axis camera tomfuckery to restore original game functions
 #ifdef GTAVC
             patch::SetUInt(0x52D73F, 0xFFF4816D, true);
             patch::SetUInt(0x5D18E8, 0xFFEA3FC4, true);
@@ -261,15 +257,17 @@ struct Main
             patch::SetUChar(0x505628, 0xFF, true);
             patch::SetUChar(0x50554D, 0xFF, true);
 
-            // remove crappy auto fire 1st person aiming check
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // take over the camera and use the on foot one
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
-            TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
+            float currentAlpha = TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fAlpha;
+            float currentBeta = TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fBeta;
 
-            // don't forget to set current weapon to show the weapon model! (this is the only way for custom weapons with PSDK it seems)
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+
+            TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fAlpha = currentAlpha;
+            TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fBeta = currentBeta;
+
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
 #else
@@ -286,7 +284,6 @@ struct Main
 #endif
         if (AimAnim)
         {
-            // freeze player's animation at the frame when they point the gun
             if (AimAnim->m_fCurrentTime > 0.4f)
             {
                 AimAnim->m_fCurrentTime = 0.4f;
@@ -294,7 +291,6 @@ struct Main
             }
         }
 
-        // shitty hack to make driveby possible
         if (!PlayaPad->GetWeapon() || PlayaPad->GetHandBrake()) { return; }
         float mult = 1.0f;
         if (settings.WepMultID.size() > 0 && settings.WepMultVal.size() > 0 && settings.WepMultID.size() == settings.WepMultVal.size())
@@ -306,20 +302,16 @@ struct Main
         }
         if (CTimer::m_snTimeInMilliseconds - ShootDelay > Speed)
         {
-            // let's try to make the vehicle the ignored entity with this following one to make bullets phase through it
-            CWorld::pIgnoreEntity = FindPlayerVehicle(); // this is my future self here.. HOLY SHIT IT WORKS
+            CWorld::pIgnoreEntity = FindPlayerVehicle();
 
             Playa->m_ePedState = PEDSTATE_SNIPER_MODE;
             Speed = (WepInfo->m_fAnimLoopEnd - WepInfo->m_fAnimLoopStart) * 990.0f / settings.WepMult / mult;
             ShootDelay = CTimer::m_snTimeInMilliseconds;
         }
-
     }
 
-    // disable driveby and reset variables
     void ResetDriveby()
     {
-
 #ifdef GTAVC
         CWorld::Players[0].m_bCanDoDriveBy = true;
         if (FindPlayerVehicle())
@@ -328,19 +320,24 @@ struct Main
         }
 #endif
 
-        // unfreeze animation and let it play out
         if (AimAnim)
         {
             AimAnim->m_fSpeed = 100.0f;
         }
 
+        SavedAlpha = TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fAlpha;
+        SavedBeta = TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fBeta;
+        RestoreSavedCam = true;
+
         TheCamera.RestoreWithJumpCut();
-        TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
-        WaitFrames = 10; // I had to make it wait to avoid weird animation issues
+
+        TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fAlpha = SavedAlpha;
+        TheCamera.m_aCams[TheCamera.m_nActiveCam].m_fBeta = SavedBeta;
+
+        WaitFrames = 10;
         ResetVariables();
     }
 
-    // ironically enough, the most normal thing out of all this tomfuckery is the weapon switch function
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
     {
         while (true)
@@ -361,7 +358,6 @@ struct Main
         }
     }
 
-    // blacklist checker for weapons
     bool BlacklistWep(eWeaponType WepID)
     {
         if (settings.BlacklistWep.size() > 0)
@@ -373,7 +369,7 @@ struct Main
         }
         return false;
     }
-    // same shite except for vehicles
+
     bool BlacklistVeh(uint VehID)
     {
         if (settings.BlacklistVeh.size() > 0)
@@ -386,12 +382,10 @@ struct Main
         return false;
     }
 
-    // aim key check
     bool Aiming()
     {
         if (settings.ToggleAim)
         {
-            // I hate the fact I have to check the key like this instead of there being some ready to use check... oh well!
             if (KeyPressed(settings.AimKey))
             {
                 switch (HoldAim)
@@ -425,7 +419,6 @@ struct Main
         return false;
     }
 
-    // This code is meant to reload the weapon the player to avoid weird delays with weapon states or unresponsiveness
     void ProcessDrivebyReload()
     {
         if (!FindPlayerPed() || !settings.AutoReload) { return; }
@@ -434,7 +427,6 @@ struct Main
 
         if (!Driveby)
         {
-            // auto reload without using the weapon
             if (!CPad::GetPad(0)->GetWeapon() && !CPad::GetPad(0)->GetLookLeft() && !CPad::GetPad(0)->GetLookRight())
             {
                 if (FindPlayerPed()->GetWeapon()->m_nAmmoInClip < CWeaponInfo::GetWeaponInfo(FindPlayerPed()->GetWeapon()->m_eWeaponType)->m_nAmountofAmmunition && FindPlayerPed()->GetWeapon()->m_nAmmoTotal > 0)
@@ -450,11 +442,9 @@ struct Main
             {
                 FindPlayerPed()->GetWeapon()->Reload();
                 FindPlayerPed()->GetWeapon()->m_eWeaponState = WEAPONSTATE_READY;
-                // check fast reload first to see if we should play the sound or if we should shorten the delay
                 if (!CWorld::Players[0].m_bFastReload)
                 {
                     Speed = CWeaponInfo::GetWeaponInfo(FindPlayerPed()->GetWeapon()->m_eWeaponType)->m_nReload;
-                    // play the damn audio to indicate the weapon reloaded (I totally didn't have to borrow from my reload mod for this)
 #ifdef GTAVC
                     DMAudio.PlayOneShot(FindPlayerPed()->m_nAudioEntityId, 56, float(FindPlayerPed()->GetWeapon()->m_eWeaponType));
 #else
