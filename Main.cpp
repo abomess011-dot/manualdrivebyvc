@@ -32,7 +32,6 @@ struct Main
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    CVector SavedFront;
     int StabilizeFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
@@ -133,7 +132,6 @@ struct Main
         {
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront = SavedFront;
             StabilizeFrames--;
         }
 
@@ -330,26 +328,13 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        SavedFront = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
 
-        CVehicle* veh = FindPlayerVehicle();
-        if (veh)
-        {
-            TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 2, 0);
-            TheCamera.m_bLookingAtPlayer = true;
-            TheCamera.m_bLookingAtVector = false;
-        }
-        else
-        {
-            TheCamera.Restore();
-        }
+        TheCamera.Restore();
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront = SavedFront;
 
-        StabilizeFrames = 6;
+        StabilizeFrames = 4;
         WaitFrames = 3;
         ResetVariables();
     }
