@@ -333,13 +333,18 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        RestoreFrames = 2;
+        CVector savedPos = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
+        CVector savedFront = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+        RestoreFrames = 3;
 
-        TheCamera.RestoreWithJumpCut();
+        TheCamera.Restore();
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = savedPos;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront = savedFront;
         TheCamera.Process();
+
 
         WaitFrames = 3;
         ResetVariables();
