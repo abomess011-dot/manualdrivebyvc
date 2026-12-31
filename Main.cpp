@@ -32,7 +32,7 @@ struct Main
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    int StabilizeFrames = 0;
+    bool KeepAimAngle = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -128,16 +128,23 @@ struct Main
             WaitFrames--;
         }
 
-        if (StabilizeFrames > 0)
-        {
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            StabilizeFrames--;
-        }
-
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
         CPad* PlayaPad = CPad::GetPad(0);
+
+        // إبقاء الكاميرا في زاوية التصويب بعد إفلات RMB حتى يحرك اللاعب الماوس أو يخرج من السيارة
+        if (KeepAimAngle && !Driveby)
+        {
+            if (!Playa->m_bInVehicle || CPad::NewMouseControllerState.X != 0.0f || CPad::NewMouseControllerState.Y != 0.0f)
+            {
+                KeepAimAngle = false;
+            }
+            else
+            {
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            }
+        }
 
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
@@ -181,6 +188,7 @@ struct Main
     {
         if (!Driveby)
         {
+            KeepAimAngle = false;
 #ifdef GTAVC
             if (!CWorld::Players[0].m_bCanDoDriveBy) { return; }
             CWorld::Players[0].m_bCanDoDriveBy = false;
@@ -328,13 +336,13 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        KeepAimAngle = true;
 
         TheCamera.Restore();
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        StabilizeFrames = 4;
         WaitFrames = 3;
         ResetVariables();
     }
