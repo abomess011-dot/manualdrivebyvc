@@ -253,8 +253,13 @@ struct Main
 #endif
 
             // بدء التصويب من زاوية الكاميرا الحالية دون إجبارها على العودة خلف السيارة
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle + 3.14159265f;
+            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+            if (!GetModuleHandleA("LCSCarCam.asi"))
+            {
+            currentAlpha += 3.14159265f;
+            }
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
 
@@ -320,7 +325,7 @@ struct Main
         }
 
         // إلغاء إجبار الكاميرا على العودة خلف السائق واستعادة التحكم بنعومة
-        TheCamera.Restore();
+        TheCamera.RestoreWithJumpCut();
 
         WaitFrames = 10;
         ResetVariables();
