@@ -49,7 +49,7 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::cameraProcessEvent += [this] { this->OnCameraProcess(); };
+        Events::drawingEvent += [this] { this->OnCameraProcess(); };
     }
 
     void OnCameraProcess()
