@@ -33,14 +33,6 @@ struct Main
     float CamOrigY, CamOrigZ;
     CAnimBlendAssociation* AimAnim;
 
-    uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
-#ifdef GTAVC
-    uint CrossRes1, CrossRes2;
-#else
-    uint ShootDir5;
-    uchar CrossRes1, CrossRes2;
-#endif
-
     Main()
     {
         settings.Read();
@@ -51,7 +43,6 @@ struct Main
 
     void ResetVariables()
     {
-        // restore camera collision
 #ifdef GTAVC
         patch::SetUInt(0x47C539, 0x90C840F, true);
         patch::SetUShort(0x47C53D, 0x0, true);
@@ -65,48 +56,13 @@ struct Main
 
         if (!init)
         {
-#ifdef GTAVC
-            ShootDir1 = patch::GetUInt(0x52D73F, true);
-            ShootDir2 = patch::GetUInt(0x5D18E8, true);
-            ShootDir3 = patch::GetUInt(0x5CDA45, true);
-            ShootDir4 = patch::GetUInt(0x5CCC15, true);
-            CamRes = patch::GetUInt(0x483BA2, true);
-            CrossRes1 = patch::GetUInt(0x5577F8, true);
-            CrossRes2 = patch::GetUInt(0x557714, true);
-#else
-            ShootDir1 = patch::GetUInt(0x4E6563, true);
-            ShootDir2 = patch::GetUInt(0x55D88C, true);
-            ShootDir3 = patch::GetUInt(0x560C26, true);
-            ShootDir4 = patch::GetUInt(0x561E64, true);
-            ShootDir5 = patch::GetUInt(0x4EDAD2, true);
-            CamRes = patch::GetUInt(0x459A7D, true);
-            CrossRes1 = patch::GetUChar(0x505628, true);
-            CrossRes2 = patch::GetUChar(0x50554D, true);
-#endif
             CamOrigZ = patch::GetFloat(CamHeight, false);
             CamOrigY = patch::GetFloat(CamDist, false);
             init = true;
         }
         else
         {
-#ifdef GTAVC
-            patch::SetUInt(0x52D73F, ShootDir1, true);
-            patch::SetUInt(0x5D18E8, ShootDir2, true);
-            patch::SetUInt(0x5CDA45, ShootDir3, true);
-            patch::SetUInt(0x5CCC15, ShootDir4, true);
-            patch::SetUInt(0x483BA2, CamRes, true);
-            patch::SetUInt(0x5577F8, CrossRes1, true);
-            patch::SetUInt(0x557714, CrossRes2, true);
-#else
-            patch::SetUInt(0x4E6563, ShootDir1, true);
-            patch::SetUInt(0x55D88C, ShootDir2, true);
-            patch::SetUInt(0x560C26, ShootDir3, true);
-            patch::SetUInt(0x561E64, ShootDir4, true);
-            patch::SetUInt(0x4EDAD2, ShootDir5, true);
-            patch::SetUInt(0x459A7D, CamRes, true);
-            patch::SetUChar(0x505628, CrossRes1, true);
-            patch::SetUChar(0x50554D, CrossRes2, true);
-
+#ifndef GTAVC
             if (Driveby) { patch::NopRestore(0x4F014A, true); }
 #endif
             patch::SetFloat(CamHeight, CamOrigZ, false);
@@ -175,7 +131,6 @@ struct Main
             CWorld::Players[0].m_bCanDoDriveBy = false;
 #endif
 
-            // disable camera collision
 #ifdef GTAVC
             patch::SetUInt(0x47C539, 0x00090DE9, true);
             patch::SetUShort(0x47C53D, 0x9000, true);
@@ -186,7 +141,6 @@ struct Main
             patch::SetUShort(0x4605F7, 0x9000, true);
 #endif
 
-            // camera distance and height offsets
             if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
             {
                 patch::SetFloat(CamHeight, settings.FlyZ, false);
@@ -231,37 +185,14 @@ struct Main
                 }
             }
 
-#ifdef GTAVC
-            patch::SetUInt(0x52D73F, 0xFFF4816D, true);
-            patch::SetUInt(0x5D18E8, 0xFFEA3FC4, true);
-            patch::SetUInt(0x5CDA45, 0xFFEA7E67, true);
-            patch::SetUInt(0x5CCC15, 0xFFEA8C97, true);
-            patch::SetUInt(0x483BA2, 0xFFFF82E9, true);
-            patch::SetUInt(0x5577F8, 0x00020EA4, true);
-            patch::SetUInt(0x557714, 0x00020F88, true);
-#else
-            patch::SetUInt(0x4E6563, 0xFFF70EF9, true);
-            patch::SetUInt(0x55D88C, 0xFFEF9BD0, true);
-            patch::SetUInt(0x560C26, 0xFFEF6836, true);
-            patch::SetUInt(0x561E64, 0xFFEF55F8, true);
-            patch::SetUInt(0x4EDAD2, 0xFFF6998A, true);
-            patch::SetUInt(0x459A7D, 0x000064EF, true);
-            patch::SetUChar(0x505628, 0xFF, true);
-            patch::SetUChar(0x50554D, 0xFF, true);
-
-            patch::Nop(0x4F014A, 2, true);
-#endif
-
-            // بدء التصويب من زاوية الكاميرا الحالية دون إجبارها على العودة خلف السيارة
             float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
             if (!GetModuleHandleA("LCSCarCam.asi"))
             {
-            currentAlpha += 3.14159265f;
+                currentAlpha += 3.14159265f;
             }
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
@@ -308,7 +239,6 @@ struct Main
         }
     }
 
-    // disable driveby and reset variables
     void ResetDriveby()
     {
 #ifdef GTAVC
@@ -324,10 +254,15 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // إلغاء إجبار الكاميرا على العودة خلف السائق واستعادة التحكم بنعومة
+        float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+
         TheCamera.Restore();
 
-        WaitFrames = 10;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
+
+        WaitFrames = 3;
         ResetVariables();
     }
 
