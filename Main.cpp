@@ -32,7 +32,7 @@ struct Main
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    bool RestoreSavedCam = false;
+    int RestoreFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -49,6 +49,18 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
+        Events::drawingEvent += [this] { this->OnBeforeRender(); };
+    }
+
+    void OnBeforeRender()
+    {
+        if (RestoreFrames > 0)
+        {
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].Process();
+            RestoreFrames--;
+        }
     }
 
     void ResetVariables()
@@ -123,13 +135,6 @@ struct Main
 
     void OnGameProcess()
     {
-        if (RestoreSavedCam)
-        {
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            RestoreSavedCam = false;
-        }
-
         if (WaitFrames > 0)
         {
             WaitFrames--;
@@ -328,12 +333,13 @@ struct Main
 
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        RestoreSavedCam = true;
+        RestoreFrames = 2;
 
-        TheCamera.RestoreWithJumpCut();
+        TheCamera.Restore();
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].Process();
 
         WaitFrames = 3;
         ResetVariables();
