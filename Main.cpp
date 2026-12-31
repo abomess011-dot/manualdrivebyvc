@@ -31,6 +31,9 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
+    float SavedAlpha = 0.0f, SavedBeta = 0.0f, SavedFOV = 70.0f;
+    CVector SavedSource;
+    int StabilizeFrames = 0;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -124,6 +127,14 @@ struct Main
         if (WaitFrames > 0)
         {
             WaitFrames--;
+        }
+
+        if (StabilizeFrames > 0)
+        {
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV = SavedFOV;
+            StabilizeFrames--;
         }
 
         CPlayerPed* Playa = FindPlayerPed();
@@ -317,30 +328,34 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-         float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-         float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-         CVector savedSource = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
+        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        SavedFOV = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV;
+        SavedSource = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource;
 
-         CVehicle* veh = FindPlayerVehicle();
-         if (veh)
-         {
+        // استعادة مسافة الكاميرا وارتفاعها قبل تبديل وضع الكاميرا لمنع الزوم البعيد
+        ResetVariables();
+
+        CVehicle* veh = FindPlayerVehicle();
+        if (veh)
+        {
             TheCamera.TakeControl(veh, MODE_CAM_ON_A_STRING, 2, 0);
             TheCamera.m_bLookingAtPlayer = true;
             TheCamera.m_bLookingAtVector = false;
-         }
-         else
-         {
+        }
+        else
+        {
             TheCamera.Restore();
-         }
+        }
 
-         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
-         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = savedAlpha;
-         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = savedBeta;
-         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = savedSource;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fFOV = SavedFOV;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecSource = SavedSource;
 
-
+        StabilizeFrames = 4;
         WaitFrames = 3;
-        ResetVariables();
     }
 
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
