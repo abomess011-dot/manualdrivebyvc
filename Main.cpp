@@ -49,16 +49,17 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::drawingEvent += [this] { this->OnBeforeRender(); };
+        Events::cameraProcessEvent += [this] { this->OnCameraProcess(); };
     }
 
-    void OnBeforeRender()
+    void OnCameraProcess()
     {
         if (RestoreFrames > 0)
         {
+            TheCamera.m_bJust_Switched = false;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            TheCamera.Process();
             RestoreFrames--;
         }
     }
@@ -341,8 +342,6 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-        TheCamera.Process();
-
 
         WaitFrames = 3;
         ResetVariables();
