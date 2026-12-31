@@ -49,13 +49,7 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::drawingEvent += [this] {
-            if (RestoreSavedCam)
-            {
-               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            }
-        };
+       
     }
 
     void ResetVariables()
@@ -336,19 +330,11 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        RestoreSavedCam = true;
-
         TheCamera.RestoreWithJumpCut();
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-
-
-        WaitFrames = 2;
+        WaitFrames = 1;
         ResetVariables();
     }
 
