@@ -30,10 +30,9 @@ jobs:
             "/I$sdk\shared\game",
             "/I$sdk\plugin_vc",
             "/I$sdk\plugin_vc\game_vc",
-            "/I$sdk\plugin_vc\game_vc\enums",
-            "/I$sdk\plugin_vc\game_vc\rw"
+            "/I$sdk\plugin_vc\game_vc\enums"
           )
-          $flags = @("/O2", "/EHsc", "/MT", "/MP", "/std:c++latest", "/DGTAVC", "/D_CRT_SECURE_NO_WARNINGS", "/DPLUGIN_SGV_10EN") + $inc
+          $flags = @("/O2", "/EHsc", "/MT", "/MP", "/std:c++latest", "/DGTAVC", "/DRW", "/D_CRT_SECURE_NO_WARNINGS", "/DPLUGIN_SGV_10EN") + $inc
 
           $sharedSrc = Get-ChildItem -Path "$sdk\shared" -Filter *.cpp -Recurse | Select-Object -ExpandProperty FullName
           $vcSrc = Get-ChildItem -Path "$sdk\plugin_vc" -Filter *.cpp -Recurse | Select-Object -ExpandProperty FullName
@@ -43,7 +42,7 @@ jobs:
           cl /c @flags /Fo"objs_vc\\" $vcSrc
           cl /c @flags /Fo"objs_sh\\" $shSrc
 
-          cl /LD @flags Main.cpp Settings.cpp objs_shared\*.obj objs_vc\*.obj objs_sh\*.obj /Fe:ManualDriveby.VC.asi
+          cl /LD @flags Main.cpp Settings.cpp objs_shared\*.obj objs_vc\*.obj objs_sh\*.obj /link user32.lib gdi32.lib /OUT:ManualDriveby.VC.asi
 
       - name: Upload ASI Artifact
         uses: actions/upload-artifact@v4
