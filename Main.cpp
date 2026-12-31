@@ -335,7 +335,7 @@ struct Main
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
         RestoreFrames = 2;
 
-        TheCamera.Restore();
+        TheCamera.RestoreWithJumpCut();
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
