@@ -50,7 +50,7 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        auto applySavedAngle = [this] {
+        Events::drawingEvent += [this] {
             if (RestoreSavedCam && !Driveby)
             {
                 auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
@@ -58,8 +58,6 @@ struct Main
                 cam.m_fVerticalAngle = SavedBeta;
             }
         };
-        Events::cameraProcessEvent += applySavedAngle;
-        Events::drawingEvent += applySavedAngle;
     }
 
     void ResetVariables()
@@ -172,6 +170,12 @@ struct Main
                 TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
                 TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
             }
+            if (RestoreSavedCam && !Driveby)
+            {
+                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+                cam.m_fHorizontalAngle = SavedAlpha;
+                cam.m_fVerticalAngle = SavedBeta;
+            }            
         }
 
         CWeapon* Wep = Playa->GetWeapon();
