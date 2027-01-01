@@ -364,7 +364,9 @@ struct Main
         SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
         RestoreSavedCam = true;
 
-        TheCamera.Restore();
+        // إيقاف أي انتقال داخلي مطاطي للعبة والانتقال فوراً لكاميرا السيارة عند نفس الزاوية
+        TheCamera.RestoreWithJumpCut();
+        TheCamera.m_bUseTransition = false;
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_bCamDirectlyBehind = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
@@ -372,7 +374,7 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 16;
+        WaitFrames = 0;
         ResetVariables();
     }
 
