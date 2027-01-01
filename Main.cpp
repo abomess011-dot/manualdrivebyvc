@@ -365,13 +365,16 @@ struct Main
         RestoreSavedCam = true;
 
         // إيقاف أي انتقال داخلي مطاطي للعبة والانتقال فوراً لكاميرا السيارة عند نفس الزاوية
-        TheCamera.RestoreWithJumpCut();
+        TheCamera.Restore();
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_bCamDirectlyBehind = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        
+        // تحديث حسابات الكاميرا فوراً في نفس الإطار لمنع أي رفة أو مطة
+        TheCamera.Process();
 
         WaitFrames = 0;
         ResetVariables();
