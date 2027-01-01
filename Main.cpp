@@ -360,21 +360,39 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        // 1. حفظ الزوايا ومتجهات الكاميرا الفعلية قبل الاستعادة
+        auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+        SavedAlpha = aimCam.m_fHorizontalAngle;
+        SavedBeta = aimCam.m_fVerticalAngle;
+        CVector savedSource = aimCam.m_vecSource;
+        CVector savedFront = aimCam.m_vecFront;
+        CVector savedUp = aimCam.m_vecUp;
         RestoreSavedCam = true;
 
-        // إيقاف أي انتقال داخلي مطاطي للعبة والانتقال فوراً لكاميرا السيارة عند نفس الزاوية
+        // 2. استعادة كاميرا المركبة
         TheCamera.RestoreWithJumpCut();
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_bCamDirectlyBehind = false;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-        
-        // تحديث حسابات الكاميرا فوراً في نفس الإطار لمنع أي رفة أو مطة
+        // 3. تشغيل دورة تحديث الكاميرا أولاً حتى ينتهي حسابها الافتراضي خلف السيارة
+        auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+        carCam.m_bResetStatics = false;
+        carCam.m_fHorizontalAngle = SavedAlpha;
+        carCam.m_fVerticalAngle = SavedBeta;
         TheCamera.Process();
+
+        // 4. الكتابة فوق نتيجة الكاميرا الافتراضية فوراً بعد Process() وقبل رسم أي إطار على الشاشة
+        carCam.m_fHorizontalAngle = SavedAlpha;
+        carCam.m_fVerticalAngle = SavedBeta;
+        carCam.m_vecSource = savedSource;
+        carCam.m_vecFront = savedFront;
+        carCam.m_vecUp = savedUp;
+
+        // تحديث مصفوفة الكاميرا النهائية (RwCamera) مباشرة لتطابق الزاوية المحفوظة في نفس الإطار
+        TheCamera.m_vecGameCamPos = savedSource;
+        TheCamera.GetMatrix().at = savedFront;
+        TheCamera.GetMatrix().up = savedUp;
+        TheCamera.GetMatrix().pos = savedSource;
 
         WaitFrames = 0;
         ResetVariables();
