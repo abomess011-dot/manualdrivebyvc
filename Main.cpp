@@ -31,8 +31,14 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    bool RestoreSavedCam = false;
+
+    // === الكاميرا الحرة بعد إفلات RMB ===
+    bool  FreeCamActive = false;
+    float FreeCamAlpha = 0.0f;
+    float FreeCamBeta  = 0.0f;
+    float FreeCamSensitivity = 0.005f;
+    float FreeCamBetaLimit = 1.5f;
+
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -119,19 +125,43 @@ struct Main
         HoldAim = 3;
         Driveby = false;
         AimAnim = nullptr;
-        RestoreSavedCam = false;
+        FreeCamActive = false;
     }
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0)
+        if (WaitFrames > 0) { WaitFrames--; }
+
+        // === الكاميرا الحرة بعد إفلات RMB ===
+        if (FreeCamActive && !Driveby)
         {
-            WaitFrames--;
-            if (RestoreSavedCam)
+            CPlayerPed* Playa = FindPlayerPed();
+            if (Playa && Playa->m_bInVehicle)
             {
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-                if (WaitFrames == 0) { RestoreSavedCam = false; }
+                CPad* pad = CPad::GetPad(0);
+                float mouseX = (float)pad->GetMouseDeltaX(); // عدّل الاسم حسب SDK
+                float mouseY = (float)pad->GetMouseDeltaY();
+
+                FreeCamAlpha += mouseX * FreeCamSensitivity;
+                FreeCamBeta  += mouseY * FreeCamSensitivity;
+
+                if (FreeCamBeta >  FreeCamBetaLimit) FreeCamBeta =  FreeCamBetaLimit;
+                if (FreeCamBeta < -FreeCamBetaLimit) FreeCamBeta = -FreeCamBetaLimit;
+
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = FreeCamAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle  = FreeCamBeta;
+
+                if (Aiming())
+                {
+                    // اللاعب ضغط RMB مرة أخرى — عد إلى التصويب
+                    FreeCamActive = false;
+                }
+            }
+            else
+            {
+                // خرج من المركبة
+                FreeCamActive = false;
+                TheCamera.Restore();
             }
         }
 
@@ -142,6 +172,11 @@ struct Main
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
             if (Driveby) { ResetDriveby(); }
+            if (FreeCamActive)
+            {
+                FreeCamActive = false;
+                TheCamera.Restore();
+            }
             return;
         }
 
@@ -273,6 +308,9 @@ struct Main
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
             TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
 
+            // أنهِ الكاميرا الحرة عند بدء التصويب
+            FreeCamActive = false;
+
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
 #else
@@ -330,20 +368,19 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        // احفظ الزاوية الحالية وابدأ الكاميرا الحرة
+        FreeCamAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        FreeCamBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-        // استعد السيطرة للعبة بدون JumpCut لتجنب القفزة
-        TheCamera.Restore();
+        // بدّل الوضع إلى FIXED (لا تفرض زاوية) واستمر في التحكم
+        TheCamera.TakeControl(FindPlayerPed(), MODE_FIXED, 2, 0);
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = FreeCamAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle  = FreeCamBeta;
 
-        // ثبّت الزاوية مباشرة
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle  = SavedBeta;
-
-        RestoreSavedCam = true;
-        WaitFrames = 8;
-
+        WaitFrames = 2;
         ResetVariables();
+        // ResetVariables يعيد تعيين FreeCamActive — نعيد تفعيله
+        FreeCamActive = true;
     }
 
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
@@ -361,6 +398,11 @@ struct Main
             {
                 Playa->SetCurrentWeapon(slot);
                 SwitchDelay = CTimer::m_snTimeInMilliseconds;
+                if (FreeCamActive)
+                {
+                    FreeCamActive = false;
+                    TheCamera.Restore();
+                }
                 return;
             }
         }
