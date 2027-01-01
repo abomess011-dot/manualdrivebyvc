@@ -12,9 +12,23 @@
 using namespace plugin;
 
 template <typename TCam>
+float GetCamHoriz(TCam& cam) {
+    if constexpr (requires { cam.HorizontalAngle; }) return cam.HorizontalAngle;
+    else if constexpr (requires { cam.m_fHorizontalAngle; }) return cam.m_fHorizontalAngle;
+    else return 0.0f;
+}
+
+template <typename TCam>
 void SetCamHoriz(TCam& cam, float val) {
     if constexpr (requires { cam.HorizontalAngle; }) cam.HorizontalAngle = val;
     else if constexpr (requires { cam.m_fHorizontalAngle; }) cam.m_fHorizontalAngle = val;
+}
+
+template <typename TCam>
+float GetCamVert(TCam& cam) {
+    if constexpr (requires { cam.VerticalAngle; }) return cam.VerticalAngle;
+    else if constexpr (requires { cam.m_fVerticalAngle; }) return cam.m_fVerticalAngle;
+    else return 0.0f;
 }
 
 template <typename TCam>
@@ -40,7 +54,10 @@ struct Main
     uint CamDist = 0x5F07DC;
 #endif
     bool init = false;
-    bool Driveby;
+    bool Driveby = false;
+    bool FreeCarCamActive = false;
+    float SavedHoriz = 0.0f;
+    float SavedVert = 0.0f;
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
@@ -60,6 +77,54 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
+    }
+
+    void ApplyVehicleCamOffsets(CVehicle* veh)
+    {
+        if (!veh) return;
+        if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
+        {
+            patch::SetFloat(CamHeight, settings.FlyZ, false);
+            patch::SetFloat(CamDist, settings.FlyY, false);
+        }
+        else
+        {
+            switch (veh->m_nVehicleClass)
+            {
+            case VEHICLE_BIKE:
+                patch::SetFloat(CamHeight, settings.BikeZ, false);
+                patch::SetFloat(CamDist, settings.BikeY, false);
+                break;
+            case VEHICLE_BOAT:
+                patch::SetFloat(CamHeight, settings.BoatZ, false);
+                patch::SetFloat(CamDist, settings.BoatY, false);
+                break;
+            case VEHICLE_HELI:
+            case VEHICLE_PLANE:
+                patch::SetFloat(CamHeight, settings.FlyZ, false);
+                patch::SetFloat(CamDist, settings.FlyY, false);
+                break;
+            default:
+                patch::SetFloat(CamHeight, settings.DefaultZ, false);
+                patch::SetFloat(CamDist, settings.DefaultY, false);
+                break;
+            }
+        }
+
+        if (settings.CamVehID.size() > 0 && settings.CamVehZ.size() > 0 && settings.CamVehY.size() > 0
+            && settings.CamVehID.size() == settings.CamVehZ.size()
+            && settings.CamVehID.size() == settings.CamVehY.size()
+            && settings.CamVehZ.size() == settings.CamVehY.size())
+        {
+            for (int i = 0; i < settings.CamVehID.size(); i++)
+            {
+                if (veh->m_nModelIndex == settings.CamVehID[i])
+                {
+                    patch::SetFloat(CamHeight, settings.CamVehZ[i]);
+                    patch::SetFloat(CamDist, settings.CamVehY[i]);
+                }
+            }
+        }
     }
 
     void ResetVariables()
@@ -129,7 +194,25 @@ struct Main
         SwitchDelay = 0;
         HoldAim = 3;
         Driveby = false;
+        FreeCarCamActive = false;
         AimAnim = nullptr;
+    }
+
+    void ExitVehicleCamCleanup()
+    {
+        if (FreeCarCamActive)
+        {
+            TheCamera.RestoreWithJumpCut();
+            FreeCarCamActive = false;
+        }
+        if (Driveby)
+        {
+            ResetDriveby(true);
+        }
+        else
+        {
+            ResetVariables();
+        }
     }
 
     void OnGameProcess()
@@ -142,8 +225,37 @@ struct Main
 
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
-            if (Driveby) { ResetDriveby(); }
+            if (Driveby || FreeCarCamActive) { ExitVehicleCamCleanup(); }
             return;
+        }
+
+        // تحديث زاوية الكاميرا الحرة داخل المركبة بشكل موحد في الوقوف والحركة
+        if (FreeCarCamActive && !Driveby)
+        {
+            // السماح بالنظر لليمين/اليسار/الخلف بأزرار لوحة المفاتيح وإلغاء الثبات مؤقتاً عند استخدامها
+            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight() || PlayaPad->GetLookBehind())
+            {
+                TheCamera.RestoreWithJumpCut();
+                FreeCarCamActive = false;
+            }
+            else
+            {
+                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+                // قراءة حركة الفأرة وتحديث الزاوية مباشرة حتى لا تسحبها اللعبة خلف السيارة أثناء الحركة
+                float mouseX = CPad::NewMouseControllerState.X;
+                float mouseY = CPad::NewMouseControllerState.Y;
+
+                if (std::abs(mouseX) > 0.01f || std::abs(mouseY) > 0.01f)
+                {
+                    SavedHoriz = GetCamHoriz(cam);
+                    SavedVert = GetCamVert(cam);
+                }
+                else
+                {
+                    SetCamHoriz(cam, SavedHoriz);
+                    SetCamVert(cam, SavedVert);
+                }
+            }
         }
 
         CWeapon* Wep = Playa->GetWeapon();
@@ -156,12 +268,12 @@ struct Main
 
         if (KeyPressed(settings.NextKey) && CTimer::m_snTimeInMilliseconds - SwitchDelay >= settings.KeyDelay)
         {
-            if (Driveby) { ResetDriveby(); if (settings.ToggleAim) { HoldAim = 2; } }
+            if (Driveby) { ResetDriveby(false); if (settings.ToggleAim) { HoldAim = 2; } }
             WepSwitch(Playa, slot, 1);
         }
         if (KeyPressed(settings.PrevKey) && CTimer::m_snTimeInMilliseconds - SwitchDelay >= settings.KeyDelay)
         {
-            if (Driveby) { ResetDriveby(); if (settings.ToggleAim) { HoldAim = 2; } }
+            if (Driveby) { ResetDriveby(false); if (settings.ToggleAim) { HoldAim = 2; } }
             WepSwitch(Playa, slot, -1);
         }
 
@@ -174,7 +286,7 @@ struct Main
         }
         else
         {
-            if (Driveby) { ResetDriveby(); }
+            if (Driveby) { ResetDriveby(false); }
         }
     }
 
@@ -197,49 +309,7 @@ struct Main
             patch::SetUShort(0x4605F7, 0x9000, true);
 #endif
 
-            if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
-            {
-                patch::SetFloat(CamHeight, settings.FlyZ, false);
-                patch::SetFloat(CamDist, settings.FlyY, false);
-            }
-            else
-            {
-                switch (FindPlayerVehicle()->m_nVehicleClass)
-                {
-                case VEHICLE_BIKE:
-                    patch::SetFloat(CamHeight, settings.BikeZ, false);
-                    patch::SetFloat(CamDist, settings.BikeY, false);
-                    break;
-                case VEHICLE_BOAT:
-                    patch::SetFloat(CamHeight, settings.BoatZ, false);
-                    patch::SetFloat(CamDist, settings.BoatY, false);
-                    break;
-                case VEHICLE_HELI:
-                case VEHICLE_PLANE:
-                    patch::SetFloat(CamHeight, settings.FlyZ, false);
-                    patch::SetFloat(CamDist, settings.FlyY, false);
-                    break;
-                default:
-                    patch::SetFloat(CamHeight, settings.DefaultZ, false);
-                    patch::SetFloat(CamDist, settings.DefaultY, false);
-                    break;
-                }
-            }
-
-            if (settings.CamVehID.size() > 0 && settings.CamVehZ.size() > 0 && settings.CamVehY.size() > 0
-                && settings.CamVehID.size() == settings.CamVehZ.size()
-                && settings.CamVehID.size() == settings.CamVehY.size()
-                && settings.CamVehZ.size() == settings.CamVehY.size())
-            {
-                for (int i = 0; i < settings.CamVehID.size(); i++)
-                {
-                    if (FindPlayerVehicle()->m_nModelIndex == settings.CamVehID[i])
-                    {
-                        patch::SetFloat(CamHeight, settings.CamVehZ[i]);
-                        patch::SetFloat(CamDist, settings.CamVehY[i]);
-                    }
-                }
-            }
+            ApplyVehicleCamOffsets(FindPlayerVehicle());
 
 #ifdef GTAVC
             patch::SetUInt(0x52D73F, 0xFFF4816D, true);
@@ -262,16 +332,20 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // حساب اتجاه الكاميرا الحقيقي من متجه النظر (Front) في العالم
-           CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
-           float worldAngle = std::atan2(-lookDir.x, lookDir.y) - 1.5707963f;
-           float pitchAngle = std::asin(std::fmax(-1.0f, std::fmin(1.0f, lookDir.z)));
+            // إذا كانت الكاميرا الحرة نشطة بالفعل، نحافظ على نفس زاويتها دون أي انزياح
+            if (!FreeCarCamActive)
+            {
+                CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+                SavedHoriz = std::atan2(-lookDir.x, lookDir.y) - 1.5707963f;
+                SavedVert = std::asin(std::fmax(-1.0f, std::fmin(1.0f, lookDir.z)));
 
-           // الدخول في كاميرا التصويب وتوجيهها لنفس متجه النظر الحقيقي
-           TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
-           auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-           SetCamHoriz(newCam, worldAngle);
-           SetCamVert(newCam, pitchAngle);
+                TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+                FreeCarCamActive = true;
+            }
+
+            auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+            SetCamHoriz(newCam, SavedHoriz);
+            SetCamVert(newCam, SavedVert);
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -315,7 +389,7 @@ struct Main
         }
     }
 
-    void ResetDriveby()
+    void ResetDriveby(bool fullRestore = true)
     {
 #ifdef GTAVC
         CWorld::Players[0].m_bCanDoDriveBy = true;
@@ -330,24 +404,33 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // حفظ متجه النظر وموقع الكاميرا الفعليين عند انتهاء التصويب
+        // حفظ زاوية التصويب الحالية لإبقاء الكاميرا في مكانها تماماً بعد ترك RMB
         auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-        CVector exitDir = aimCam.m_vecFront;
-        CVector exitPos = aimCam.m_vecSource;
-        float exitAngle = std::atan2(-exitDir.x, exitDir.y) - 1.5707963f;
+        SavedHoriz = GetCamHoriz(aimCam);
+        SavedVert = GetCamVert(aimCam);
 
-        // تسليم التحكم فوراً لـ ModernCarCam عند نفس الزاوية دون انتقال اللعبة الافتراضي
-        TheCamera.RestoreWithJumpCut();
-        TheCamera.m_bCamDirectlyBehind = false;
+        if (fullRestore)
+        {
+            TheCamera.RestoreWithJumpCut();
+            FreeCarCamActive = false;
+            ResetVariables();
+        }
+        else
+        {
+            // إبقاء الكاميرا في وضع المتابعة الحرة مع تثبيت الزاوية وإعادة ضبط حالة التصويب فقط
+            bool keepFreeCam = FreeCarCamActive;
+            float keepH = SavedHoriz;
+            float keepV = SavedVert;
 
-        // حقن الاتجاه والموقع والزاوية في كاميرا المركبة الجديدة فوراً
-        auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-        SetCamHoriz(carCam, exitAngle);
-        carCam.m_vecFront = exitDir;
-        carCam.m_vecSource = exitPos;
+            ResetVariables();
+
+            FreeCarCamActive = keepFreeCam;
+            SavedHoriz = keepH;
+            SavedVert = keepV;
+            ApplyVehicleCamOffsets(FindPlayerVehicle());
+        }
 
         WaitFrames = 10;
-        ResetVariables();
     }
 
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
