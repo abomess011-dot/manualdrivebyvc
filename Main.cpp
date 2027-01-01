@@ -292,6 +292,11 @@ struct Main
 
     void DrivebyFunc(CPlayerPed* Playa, CPad* PlayaPad, CWeaponInfo* WepInfo)
     {
+#ifdef GTAVC
+        // تفعيل مؤشر التصويب أثناء الضغط على RMB فقط
+        patch::SetUInt(0x5577F8, 0x00020EA4, true);
+        patch::SetUInt(0x557714, 0x00020F88, true);
+#endif        
         if (!Driveby)
         {
 #ifdef GTAVC
@@ -428,6 +433,16 @@ struct Main
             SavedHoriz = keepH;
             SavedVert = keepV;
             ApplyVehicleCamOffsets(FindPlayerVehicle());
+             // إخفاء مؤشر التصويب وإعادة وضعية القيادة فور ترك RMB
+            if (FindPlayerPed())
+            {
+                FindPlayerPed()->m_ePedState = (ePedState)0x32U; // PEDSTATE_DRIVING
+            }
+#ifdef GTAVC
+            // تعطيل رسم مؤشر التصويب طالما زر التصويب غير مضغوط
+            patch::SetUInt(0x5577F8, CrossRes1, true);
+            patch::SetUInt(0x557714, CrossRes2, true);
+#endif
         }
 
         WaitFrames = 10;
