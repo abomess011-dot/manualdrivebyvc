@@ -31,8 +31,6 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -46,14 +44,14 @@ struct Main
     Main()
     {
         settings.Read();
-        Events::initScriptsEvent += [this] { this->ResetVariables(); };
-        Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
-        Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-       
+        Events::initScriptsEvent += [] { gInstance.ResetVariables(); };
+        Events::gameProcessEvent += [] { gInstance.ProcessDrivebyReload(); };
+        Events::processScriptsEvent += [] { gInstance.OnGameProcess(); };
     }
 
     void ResetVariables()
     {
+        // restore camera collision
 #ifdef GTAVC
         patch::SetUInt(0x47C539, 0x90C840F, true);
         patch::SetUShort(0x47C53D, 0x0, true);
@@ -124,16 +122,7 @@ struct Main
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0)
-        {
-            WaitFrames--;
-            if (RestoreSavedCam)
-            {
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-                if (WaitFrames == 0) { RestoreSavedCam = false; }
-            }
-        }
+        if (WaitFrames > 0) { WaitFrames--; }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
@@ -186,6 +175,7 @@ struct Main
             CWorld::Players[0].m_bCanDoDriveBy = false;
 #endif
 
+            // disable camera collision
 #ifdef GTAVC
             patch::SetUInt(0x47C539, 0x00090DE9, true);
             patch::SetUShort(0x47C53D, 0x9000, true);
@@ -196,6 +186,7 @@ struct Main
             patch::SetUShort(0x4605F7, 0x9000, true);
 #endif
 
+            // camera distance and height offsets
             if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
             {
                 patch::SetFloat(CamHeight, settings.FlyZ, false);
@@ -261,17 +252,16 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-            if (!GetModuleHandleA("LCSCarCam.asi"))
-            {
-                currentAlpha += 3.14159265f;
-            }
-            float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+            // حفظ زاوية الكاميرا الحالية من ModernCarCam قبل الدخول للتصويب لمنع القفز
+            float savedAlpha = TheCamera.Cams[TheCamera.ActiveCam].Alpha;
+            float savedBeta = TheCamera.Cams[TheCamera.ActiveCam].Beta;
 
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+            // الانتقال السلس لكاميرا التصويب (1 = smooth interpolation بدلاً من 2 = jump cut)
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
+            // تطبيق نفس زاوية الكاميرا الحالية فوراً ليبدأ التصويب من حيث تنظر
+            TheCamera.Cams[TheCamera.ActiveCam].Alpha = savedAlpha;
+            TheCamera.Cams[TheCamera.ActiveCam].Beta = savedBeta;
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -315,6 +305,7 @@ struct Main
         }
     }
 
+    // تعطيل التصويب مع إبقاء الكاميرا في مكانها ليقوم ModernCarCam بتحريكها بسلاسة
     void ResetDriveby()
     {
 #ifdef GTAVC
@@ -330,11 +321,18 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        TheCamera.RestoreWithJumpCut();
-        TheCamera.m_bJust_Switched = false;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
+        // حفظ الزاوية التي انتهى عندها التصويب
+        float exitAlpha = TheCamera.Cams[TheCamera.ActiveCam].Alpha;
+        float exitBeta = TheCamera.Cams[TheCamera.ActiveCam].Beta;
 
-        WaitFrames = 1;
+        // إعادة التحكم للكاميرا الأصلية/ModernCarCam بسلاسة دون JumpCut ودون إجبارها خلف السيارة
+        TheCamera.Restore();
+
+        // تمرير نفس الزاوية لكاميرا المركبة لتبقى مكانها وتعود ببطء حسب إعدادات ModernCarCam
+        TheCamera.Cams[TheCamera.ActiveCam].Alpha = exitAlpha;
+        TheCamera.Cams[TheCamera.ActiveCam].Beta = exitBeta;
+
+        WaitFrames = 10;
         ResetVariables();
     }
 
@@ -422,7 +420,6 @@ struct Main
     void ProcessDrivebyReload()
     {
         if (!FindPlayerPed() || !settings.AutoReload) { return; }
-
         if (!FindPlayerPed()->m_bInVehicle) { return; }
 
         if (!Driveby)
