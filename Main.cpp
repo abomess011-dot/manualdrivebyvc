@@ -336,8 +336,8 @@ struct Main
         CVector exitPos = aimCam.m_vecSource;
         float exitAngle = std::atan2(-exitDir.x, exitDir.y) - 1.5707963f;
 
-        // استعادة ناعمة بدلاً من JumpCut حتى يلتقط ModernCarCam الكاميرا من مكانها الحالي
-        TheCamera.Restore();
+        // تسليم التحكم فوراً لـ ModernCarCam عند نفس الزاوية دون انتقال اللعبة الافتراضي
+        TheCamera.RestoreWithJumpCut();
         TheCamera.m_bCamDirectlyBehind = false;
 
         // حقن الاتجاه والموقع والزاوية في كاميرا المركبة الجديدة فوراً
