@@ -288,7 +288,7 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle + 3.14159265f;
             if (!GetModuleHandleA("LCSCarCam.asi"))
             {
                 currentAlpha += 3.14159265f;
