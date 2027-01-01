@@ -366,7 +366,6 @@ struct Main
 
         // إيقاف أي انتقال داخلي مطاطي للعبة والانتقال فوراً لكاميرا السيارة عند نفس الزاوية
         TheCamera.RestoreWithJumpCut();
-        TheCamera.m_bUseTransition = false;
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_bCamDirectlyBehind = false;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
