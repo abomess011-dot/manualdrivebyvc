@@ -126,6 +126,7 @@ struct Main
         if (WaitFrames > 0)
         {
             WaitFrames--;
+   
             if (RestoreSavedCam)
             {
                 TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
@@ -260,11 +261,7 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-            if (!GetModuleHandleA("LCSCarCam.asi"))
-            {
-                currentAlpha += 3.14159265f;
-            }
+            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle + 3.14159265f;
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
@@ -338,7 +335,7 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 2;
+        WaitFrames = 1;
         ResetVariables();
     }
 
