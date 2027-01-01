@@ -263,15 +263,15 @@ struct Main
 #endif
 
             // حساب اتجاه الكاميرا الحقيقي من متجه النظر (Front) في العالم
-            CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
-            float worldAngle = std::atan2(-lookDir.x, lookDir.y);
-            float pitchAngle = std::asin(std::fmax(-1.0f, std::fmin(1.0f, lookDir.z)));
+           CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+           float worldAngle = std::atan2(-lookDir.x, lookDir.y) - 1.5707963f;
+           float pitchAngle = std::asin(std::fmax(-1.0f, std::fmin(1.0f, lookDir.z)));
 
-            // الدخول في كاميرا التصويب وتوجيهها لنفس متجه النظر الحقيقي
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
-            auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-            SetCamHoriz(newCam, worldAngle);
-            SetCamVert(newCam, pitchAngle);
+           // الدخول في كاميرا التصويب وتوجيهها لنفس متجه النظر الحقيقي
+           TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+           auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+           SetCamHoriz(newCam, worldAngle);
+           SetCamVert(newCam, pitchAngle);
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -332,7 +332,7 @@ struct Main
 
         // حفظ متجه النظر الحقيقي عند انتهاء التصويب
         CVector exitDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
-        float exitAngle = std::atan2(-exitDir.x, exitDir.y);
+        float exitAngle = std::atan2(-exitDir.x, exitDir.y) - 1.5707963f;
 
         // استعادة كاميرا المركبة بدون إجبارها خلف السيارة (حذفنا SetCameraDirectlyBehind)
         TheCamera.RestoreWithJumpCut();
