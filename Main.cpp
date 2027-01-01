@@ -148,8 +148,8 @@ struct Main
             }
 
             // اقرأ إدخال الماوس وحرّك الكاميرا
-            float mouseX = PlayaPad->NewMouseControllerState.X;
-            float mouseY = PlayaPad->NewMouseControllerState.Y;
+            float mouseX = CPad::NewMouseControllerState.x;
+            float mouseY = CPad::NewMouseControllerState.y;
             FreeCamAlpha += mouseX * MouseSensitivity;
             FreeCamBeta  += mouseY * MouseSensitivity;
 
