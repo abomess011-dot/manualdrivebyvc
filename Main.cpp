@@ -10,6 +10,32 @@
 
 using namespace plugin;
 
+template <typename TCam>
+float GetCamHoriz(TCam& cam) {
+    if constexpr (requires { cam.HorizontalAngle; }) return cam.HorizontalAngle;
+    else if constexpr (requires { cam.m_fHorizontalAngle; }) return cam.m_fHorizontalAngle;
+    else return 0.0f;
+}
+
+template <typename TCam>
+void SetCamHoriz(TCam& cam, float val) {
+    if constexpr (requires { cam.HorizontalAngle; }) cam.HorizontalAngle = val;
+    else if constexpr (requires { cam.m_fHorizontalAngle; }) cam.m_fHorizontalAngle = val;
+}
+
+template <typename TCam>
+float GetCamVert(TCam& cam) {
+    if constexpr (requires { cam.VerticalAngle; }) return cam.VerticalAngle;
+    else if constexpr (requires { cam.m_fVerticalAngle; }) return cam.m_fVerticalAngle;
+    else return 0.0f;
+}
+
+template <typename TCam>
+void SetCamVert(TCam& cam, float val) {
+    if constexpr (requires { cam.VerticalAngle; }) cam.VerticalAngle = val;
+    else if constexpr (requires { cam.m_fVerticalAngle; }) cam.m_fVerticalAngle = val;
+}
+
 struct Main
 {
     const int MINSLOT = 0;
@@ -252,13 +278,15 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha;
-            float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta;
+            auto& activeCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+            float savedHoriz = GetCamHoriz(activeCam);
+            float savedVert = GetCamVert(activeCam);
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha = savedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta = savedBeta;
+            auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+            SetCamHoriz(newCam, savedHoriz);
+            SetCamVert(newCam, savedVert);
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -317,13 +345,16 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        float exitAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha;
-        float exitBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta;
+        auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+        float exitHoriz = GetCamHoriz(aimCam);
+        float exitVert = GetCamVert(aimCam);
 
         TheCamera.Restore();
+        TheCamera.m_bCamDirectlyBehind = false;
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha = exitAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta = exitBeta;
+        auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+        SetCamHoriz(carCam, exitHoriz);
+        SetCamVert(carCam, exitVert);
 
         WaitFrames = 10;
         ResetVariables();
