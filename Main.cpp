@@ -1,4 +1,5 @@
 #include <plugin.h> // Plugin-SDK version 1002 from 2025-12-09 23:18:09
+#include <cmath>
 #include "Settings.h"
 #include "CCamera.h"
 #include "CWorld.h"
@@ -11,23 +12,9 @@
 using namespace plugin;
 
 template <typename TCam>
-float GetCamHoriz(TCam& cam) {
-    if constexpr (requires { cam.HorizontalAngle; }) return cam.HorizontalAngle;
-    else if constexpr (requires { cam.m_fHorizontalAngle; }) return cam.m_fHorizontalAngle;
-    else return 0.0f;
-}
-
-template <typename TCam>
 void SetCamHoriz(TCam& cam, float val) {
     if constexpr (requires { cam.HorizontalAngle; }) cam.HorizontalAngle = val;
     else if constexpr (requires { cam.m_fHorizontalAngle; }) cam.m_fHorizontalAngle = val;
-}
-
-template <typename TCam>
-float GetCamVert(TCam& cam) {
-    if constexpr (requires { cam.VerticalAngle; }) return cam.VerticalAngle;
-    else if constexpr (requires { cam.m_fVerticalAngle; }) return cam.m_fVerticalAngle;
-    else return 0.0f;
 }
 
 template <typename TCam>
@@ -77,7 +64,6 @@ struct Main
 
     void ResetVariables()
     {
-        // restore camera collision
 #ifdef GTAVC
         patch::SetUInt(0x47C539, 0x90C840F, true);
         patch::SetUShort(0x47C53D, 0x0, true);
@@ -201,7 +187,6 @@ struct Main
             CWorld::Players[0].m_bCanDoDriveBy = false;
 #endif
 
-            // disable camera collision
 #ifdef GTAVC
             patch::SetUInt(0x47C539, 0x00090DE9, true);
             patch::SetUShort(0x47C53D, 0x9000, true);
@@ -212,7 +197,6 @@ struct Main
             patch::SetUShort(0x4605F7, 0x9000, true);
 #endif
 
-            // camera distance and height offsets
             if (Command<Commands::IS_PLAYER_IN_FLYING_VEHICLE>(0))
             {
                 patch::SetFloat(CamHeight, settings.FlyZ, false);
@@ -278,15 +262,16 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            auto& activeCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-            float savedHoriz = GetCamHoriz(activeCam) + 3.14159265f;
-            float savedVert = GetCamVert(activeCam);
+            // حساب اتجاه الكاميرا الحقيقي من متجه النظر (Front) في العالم
+            CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+            float worldAngle = std::atan2(-lookDir.x, lookDir.y);
+            float pitchAngle = std::asin(std::fmax(-1.0f, std::fmin(1.0f, lookDir.z)));
 
-            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
-
+            // الدخول في كاميرا التصويب وتوجيهها لنفس متجه النظر الحقيقي
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
             auto& newCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-            SetCamHoriz(newCam, savedHoriz);
-            SetCamVert(newCam, savedVert);
+            SetCamHoriz(newCam, worldAngle);
+            SetCamVert(newCam, pitchAngle);
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -345,16 +330,16 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-        float exitHoriz = GetCamHoriz(aimCam) - 3.14159265f;
-        float exitVert = GetCamVert(aimCam);
+        // حفظ متجه النظر الحقيقي عند انتهاء التصويب
+        CVector exitDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+        float exitAngle = std::atan2(-exitDir.x, exitDir.y);
 
-        TheCamera.Restore();
+        // استعادة كاميرا المركبة بدون إجبارها خلف السيارة (حذفنا SetCameraDirectlyBehind)
+        TheCamera.RestoreWithJumpCut();
         TheCamera.m_bCamDirectlyBehind = false;
 
         auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-        SetCamHoriz(carCam, exitHoriz);
-        SetCamVert(carCam, exitVert);
+        SetCamHoriz(carCam, exitAngle);
 
         WaitFrames = 10;
         ResetVariables();
