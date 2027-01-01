@@ -44,9 +44,9 @@ struct Main
     Main()
     {
         settings.Read();
-        Events::initScriptsEvent += [] { gInstance.ResetVariables(); };
-        Events::gameProcessEvent += [] { gInstance.ProcessDrivebyReload(); };
-        Events::processScriptsEvent += [] { gInstance.OnGameProcess(); };
+        Events::initScriptsEvent += [this] { this->ResetVariables(); };
+        Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
+        Events::processScriptsEvent += [this] { this->OnGameProcess(); };
     }
 
     void ResetVariables()
@@ -252,16 +252,13 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // حفظ زاوية الكاميرا الحالية من ModernCarCam قبل الدخول للتصويب لمنع القفز
-            float savedAlpha = TheCamera.Cams[TheCamera.ActiveCam].Alpha;
-            float savedBeta = TheCamera.Cams[TheCamera.ActiveCam].Beta;
+            float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha;
+            float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta;
 
-            // الانتقال السلس لكاميرا التصويب (1 = smooth interpolation بدلاً من 2 = jump cut)
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
-            // تطبيق نفس زاوية الكاميرا الحالية فوراً ليبدأ التصويب من حيث تنظر
-            TheCamera.Cams[TheCamera.ActiveCam].Alpha = savedAlpha;
-            TheCamera.Cams[TheCamera.ActiveCam].Beta = savedBeta;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha = savedAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta = savedBeta;
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -305,7 +302,6 @@ struct Main
         }
     }
 
-    // تعطيل التصويب مع إبقاء الكاميرا في مكانها ليقوم ModernCarCam بتحريكها بسلاسة
     void ResetDriveby()
     {
 #ifdef GTAVC
@@ -321,16 +317,13 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // حفظ الزاوية التي انتهى عندها التصويب
-        float exitAlpha = TheCamera.Cams[TheCamera.ActiveCam].Alpha;
-        float exitBeta = TheCamera.Cams[TheCamera.ActiveCam].Beta;
+        float exitAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha;
+        float exitBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta;
 
-        // إعادة التحكم للكاميرا الأصلية/ModernCarCam بسلاسة دون JumpCut ودون إجبارها خلف السيارة
         TheCamera.Restore();
 
-        // تمرير نفس الزاوية لكاميرا المركبة لتبقى مكانها وتعود ببطء حسب إعدادات ModernCarCam
-        TheCamera.Cams[TheCamera.ActiveCam].Alpha = exitAlpha;
-        TheCamera.Cams[TheCamera.ActiveCam].Beta = exitBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha = exitAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta = exitBeta;
 
         WaitFrames = 10;
         ResetVariables();
