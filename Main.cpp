@@ -31,12 +31,8 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-
-    // === قفل الكاميرا بعد إفلات RMB ===
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-    bool  CamLocked = false;      // هل الكاميرا مقفلة حالياً
-    bool  WasAiming = false;      // هل كنا نهدف في الإطار السابق
-
+    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -123,23 +119,20 @@ struct Main
         HoldAim = 3;
         Driveby = false;
         AimAnim = nullptr;
-
-        // إعادة تعيين حالة قفل الكاميرا
-        CamLocked = false;
-        WasAiming = false;
+        RestoreSavedCam = false;
     }
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0) { WaitFrames--; }
-
-        // === قفل الكاميرا: نفرض الزاوية المحفوظة كل إطار حتى يتحرر القفل ===
-        if (CamLocked)
+        if (WaitFrames > 0)
         {
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            // إذا ضغط اللاعب RMB مرة أخرى، حرر القفل (سيبدأ التصويب من جديد)
-            if (Aiming()) { CamLocked = false; }
+            WaitFrames--;
+            if (RestoreSavedCam)
+            {
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+                if (WaitFrames == 0) { RestoreSavedCam = false; }
+            }
         }
 
         CPlayerPed* Playa = FindPlayerPed();
@@ -149,8 +142,6 @@ struct Main
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
             if (Driveby) { ResetDriveby(); }
-            CamLocked = false;
-            WasAiming = false;
             return;
         }
 
@@ -179,12 +170,10 @@ struct Main
             Playa->m_nSelectedWepSlot = (eWeaponType)slot;
 #endif
             DrivebyFunc(Playa, PlayaPad, WepInfo);
-            WasAiming = true;
         }
         else
         {
             if (Driveby) { ResetDriveby(); }
-            WasAiming = false;
         }
     }
 
@@ -341,22 +330,20 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // === احفظ الزاوية الحالية وفعّل القفل ===
         SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-        CamLocked = true;
+        SavedBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
-        // أعد السيطرة للعبة (بدون JumpCut لتجنب القفز المفاجئ)
+        // استعد السيطرة للعبة بدون JumpCut لتجنب القفزة
         TheCamera.Restore();
 
-        // ثبّت الزاوية مباشرة بعد الاستعادة
+        // ثبّت الزاوية مباشرة
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle  = SavedBeta;
 
-        WaitFrames = 2;
+        RestoreSavedCam = true;
+        WaitFrames = 8;
+
         ResetVariables();
-        // ResetVariables يعيد تعيين CamLocked — لذلك نعيد تفعيله هنا
-        CamLocked = true;
     }
 
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
@@ -374,8 +361,6 @@ struct Main
             {
                 Playa->SetCurrentWeapon(slot);
                 SwitchDelay = CTimer::m_snTimeInMilliseconds;
-                // عند تغيير السلاح، حرر قفل الكاميرا
-                CamLocked = false;
                 return;
             }
         }
