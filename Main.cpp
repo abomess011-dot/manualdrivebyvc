@@ -233,7 +233,7 @@ struct Main
         if (FreeCarCamActive && !Driveby)
         {
             // السماح بالنظر لليمين/اليسار/الخلف بأزرار لوحة المفاتيح وإلغاء الثبات مؤقتاً عند استخدامها
-            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight() || PlayaPad->GetLookBehind())
+            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
             {
                 TheCamera.RestoreWithJumpCut();
                 FreeCarCamActive = false;
@@ -242,8 +242,8 @@ struct Main
             {
                 auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
                 // قراءة حركة الفأرة وتحديث الزاوية مباشرة حتى لا تسحبها اللعبة خلف السيارة أثناء الحركة
-                float mouseX = CPad::NewMouseControllerState.X;
-                float mouseY = CPad::NewMouseControllerState.Y;
+                float mouseX = CPad::NewMouseControllerState.x;
+                float mouseY = CPad::NewMouseControllerState.y;
 
                 if (std::abs(mouseX) > 0.01f || std::abs(mouseY) > 0.01f)
                 {
