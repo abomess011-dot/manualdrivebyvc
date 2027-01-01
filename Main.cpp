@@ -49,6 +49,13 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
+        Events::drawingEvent += [this] {
+            if (RestoreSavedCam)
+            {
+               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            }
+        };
     }
 
     void ResetVariables()
@@ -126,7 +133,6 @@ struct Main
         if (WaitFrames > 0)
         {
             WaitFrames--;
-   
             if (RestoreSavedCam)
             {
                 TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
@@ -261,7 +267,11 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle + 3.14159265f;
+            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+            if (!GetModuleHandleA("LCSCarCam.asi"))
+            {
+                currentAlpha += 3.14159265f;
+            }
             float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
@@ -331,11 +341,14 @@ struct Main
         RestoreSavedCam = true;
 
         TheCamera.RestoreWithJumpCut();
+        TheCamera.m_bJust_Switched = false;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_bResetStatics = false;
 
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 1;
+
+        WaitFrames = 2;
         ResetVariables();
     }
 
@@ -426,15 +439,30 @@ struct Main
 
         if (!FindPlayerPed()->m_bInVehicle) { return; }
 
-        if (!Driveby)
+        if (!Driveby && KeepCarCamAngle)
         {
-            if (!CPad::GetPad(0)->GetWeapon() && !CPad::GetPad(0)->GetLookLeft() && !CPad::GetPad(0)->GetLookRight())
+            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
             {
-                if (FindPlayerPed()->GetWeapon()->m_nAmmoInClip < CWeaponInfo::GetWeaponInfo(FindPlayerPed()->GetWeapon()->m_eWeaponType)->m_nAmountofAmmunition && FindPlayerPed()->GetWeapon()->m_nAmmoTotal > 0)
+                KeepCarCamAngle = false;
+            }
+            else
+            {
+                auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+                float mouseX = CPad::NewMouseControllerState.x;
+                float mouseY = CPad::NewMouseControllerState.y;
+
+                // تحديث الزاوية المحفوظة بحركة الفأرة مع الحفاظ على ثباتها ومنع سحبها خلف السائق
+                if (std::abs(mouseX) > 0.001f || std::abs(mouseY) > 0.001f)
                 {
-                    FindPlayerPed()->GetWeapon()->Reload();
-                    FindPlayerPed()->GetWeapon()->m_eWeaponState = WEAPONSTATE_READY;
+                    SavedCarHoriz -= mouseX * 0.0025f;
+                    SavedCarVert += mouseY * 0.0025f;
+                    // تقييد الزاوية العمودية حتى لا تنقلب الكاميرا رأساً على عقب
+                    SavedVert = std::fmax(-0.8f, std::fmin(1.2f, SavedCarVert));
                 }
+
+                SetCamHoriz(carCam, SavedCarHoriz);
+                SetCamVert(carCam, SavedCarVert);
+                TheCamera.m_bCamDirectlyBehind = false;
             }
         }
         else
