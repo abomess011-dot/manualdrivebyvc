@@ -252,13 +252,13 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha;
-            float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta;
+            float savedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha;
+            float savedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta;
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
 
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha = savedAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta = savedBeta;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha = savedAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta = savedBeta;
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -317,13 +317,13 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        float exitAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha;
-        float exitBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta;
+        float exitAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha;
+        float exitBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta;
 
         TheCamera.Restore();
 
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fAlpha = exitAlpha;
-        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fBeta = exitBeta;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].Alpha = exitAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].Beta = exitBeta;
 
         WaitFrames = 10;
         ResetVariables();
