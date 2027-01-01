@@ -279,7 +279,7 @@ struct Main
 #endif
 
             auto& activeCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-            float savedHoriz = GetCamHoriz(activeCam);
+            float savedHoriz = GetCamHoriz(activeCam) + 3.14159265f;
             float savedVert = GetCamVert(activeCam);
 
             TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 1, 0);
@@ -346,7 +346,7 @@ struct Main
         }
 
         auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-        float exitHoriz = GetCamHoriz(aimCam);
+        float exitHoriz = GetCamHoriz(aimCam) - 3.14159265f;
         float exitVert = GetCamVert(aimCam);
 
         TheCamera.Restore();
