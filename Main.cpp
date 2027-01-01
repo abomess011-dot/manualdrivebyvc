@@ -66,6 +66,7 @@ struct Main
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
 #ifdef GTAVC
     uint CrossRes1, CrossRes2;
+    uchar OrigCrossDraw = 0x55;
 #else
     uint ShootDir5;
     uchar CrossRes1, CrossRes2;
@@ -150,6 +151,7 @@ struct Main
             CamRes = patch::GetUInt(0x483BA2, true);
             CrossRes1 = patch::GetUInt(0x5577F8, true);
             CrossRes2 = patch::GetUInt(0x557714, true);
+            OrigCrossDraw = patch::GetUChar(0x557320, true);
 #else
             ShootDir1 = patch::GetUInt(0x4E6563, true);
             ShootDir2 = patch::GetUInt(0x55D88C, true);
@@ -174,6 +176,7 @@ struct Main
             patch::SetUInt(0x483BA2, CamRes, true);
             patch::SetUInt(0x5577F8, CrossRes1, true);
             patch::SetUInt(0x557714, CrossRes2, true);
+            patch::SetUChar(0x557320, OrigCrossDraw, true);
 #else
             patch::SetUInt(0x4E6563, ShootDir1, true);
             patch::SetUInt(0x55D88C, ShootDir2, true);
@@ -200,6 +203,9 @@ struct Main
 
     void ExitVehicleCamCleanup()
     {
+#ifdef GTAVC
+        patch::SetUChar(0x557320, OrigCrossDraw, true);
+#endif
         if (FreeCarCamActive)
         {
             TheCamera.RestoreWithJumpCut();
@@ -229,19 +235,24 @@ struct Main
             return;
         }
 
-        // تحديث زاوية الكاميرا الحرة داخل المركبة بشكل موحد في الوقوف والحركة
+        // تحديث زاوية الكاميرا الحرة داخل المركبة بشكل موحد في الوقوف والحركة وإخفاء المؤشر
         if (FreeCarCamActive && !Driveby)
         {
-            // السماح بالنظر لليمين/اليسار/الخلف بأزرار لوحة المفاتيح وإلغاء الثبات مؤقتاً عند استخدامها
+#ifdef GTAVC
+            // إخفاء مؤشر التصويب طالما زر التصويب غير مضغوط
+            patch::SetUChar(0x557320, 0xC3, true);
+#endif
             if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
             {
+#ifdef GTAVC
+                patch::SetUChar(0x557320, OrigCrossDraw, true);
+#endif
                 TheCamera.RestoreWithJumpCut();
                 FreeCarCamActive = false;
             }
             else
             {
                 auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-                // قراءة حركة الفأرة وتحديث الزاوية مباشرة حتى لا تسحبها اللعبة خلف السيارة أثناء الحركة
                 float mouseX = CPad::NewMouseControllerState.x;
                 float mouseY = CPad::NewMouseControllerState.y;
 
@@ -293,10 +304,9 @@ struct Main
     void DrivebyFunc(CPlayerPed* Playa, CPad* PlayaPad, CWeaponInfo* WepInfo)
     {
 #ifdef GTAVC
-        // تفعيل مؤشر التصويب أثناء الضغط على RMB فقط
-        patch::SetUInt(0x5577F8, 0x00020EA4, true);
-        patch::SetUInt(0x557714, 0x00020F88, true);
-#endif        
+        // إظهار مؤشر التصويب أثناء الضغط على RMB
+        patch::SetUChar(0x557320, OrigCrossDraw, true);
+#endif
         if (!Driveby)
         {
 #ifdef GTAVC
@@ -337,7 +347,6 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // إذا كانت الكاميرا الحرة نشطة بالفعل، نحافظ على نفس زاويتها دون أي انزياح
             if (!FreeCarCamActive)
             {
                 CVector lookDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
@@ -409,20 +418,21 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // حفظ زاوية التصويب الحالية لإبقاء الكاميرا في مكانها تماماً بعد ترك RMB
         auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
         SavedHoriz = GetCamHoriz(aimCam);
         SavedVert = GetCamVert(aimCam);
 
         if (fullRestore)
         {
+#ifdef GTAVC
+            patch::SetUChar(0x557320, OrigCrossDraw, true);
+#endif
             TheCamera.RestoreWithJumpCut();
             FreeCarCamActive = false;
             ResetVariables();
         }
         else
         {
-            // إبقاء الكاميرا في وضع المتابعة الحرة مع تثبيت الزاوية وإعادة ضبط حالة التصويب فقط
             bool keepFreeCam = FreeCarCamActive;
             float keepH = SavedHoriz;
             float keepV = SavedVert;
@@ -433,15 +443,14 @@ struct Main
             SavedHoriz = keepH;
             SavedVert = keepV;
             ApplyVehicleCamOffsets(FindPlayerVehicle());
-             // إخفاء مؤشر التصويب وإعادة وضعية القيادة فور ترك RMB
+
             if (FindPlayerPed())
             {
                 FindPlayerPed()->m_ePedState = (ePedState)0x32U; // PEDSTATE_DRIVING
             }
 #ifdef GTAVC
-            // تعطيل رسم مؤشر التصويب طالما زر التصويب غير مضغوط
-            patch::SetUInt(0x5577F8, CrossRes1, true);
-            patch::SetUInt(0x557714, CrossRes2, true);
+            // إخفاء مؤشر التصويب فوراً عند ترك RMB
+            patch::SetUChar(0x557320, 0xC3, true);
 #endif
         }
 
