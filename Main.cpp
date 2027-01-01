@@ -330,16 +330,21 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // حفظ متجه النظر الحقيقي عند انتهاء التصويب
-        CVector exitDir = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_vecFront;
+        // حفظ متجه النظر وموقع الكاميرا الفعليين عند انتهاء التصويب
+        auto& aimCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+        CVector exitDir = aimCam.m_vecFront;
+        CVector exitPos = aimCam.m_vecSource;
         float exitAngle = std::atan2(-exitDir.x, exitDir.y) - 1.5707963f;
 
-        // استعادة كاميرا المركبة بدون إجبارها خلف السيارة (حذفنا SetCameraDirectlyBehind)
-        TheCamera.RestoreWithJumpCut();
+        // استعادة ناعمة بدلاً من JumpCut حتى يلتقط ModernCarCam الكاميرا من مكانها الحالي
+        TheCamera.Restore();
         TheCamera.m_bCamDirectlyBehind = false;
 
+        // حقن الاتجاه والموقع والزاوية في كاميرا المركبة الجديدة فوراً
         auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
         SetCamHoriz(carCam, exitAngle);
+        carCam.m_vecFront = exitDir;
+        carCam.m_vecSource = exitPos;
 
         WaitFrames = 10;
         ResetVariables();
