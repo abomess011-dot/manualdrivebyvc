@@ -139,8 +139,8 @@ struct Main
             if (Playa && Playa->m_bInVehicle)
             {
                 CPad* pad = CPad::GetPad(0);
-                float mouseX = (float)pad->GetMouseDeltaX(); // عدّل الاسم حسب SDK
-                float mouseY = (float)pad->GetMouseDeltaY();
+                float mouseX = CPad::NewMouseControllerState.x;
+                float mouseY = CPad::NewMouseControllerState.y;
 
                 FreeCamAlpha += mouseX * FreeCamSensitivity;
                 FreeCamBeta  += mouseY * FreeCamSensitivity;
