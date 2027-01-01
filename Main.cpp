@@ -31,10 +31,8 @@ struct Main
     uchar HoldAim;
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
-
-    // حفظ الزاوية أثناء التصويب (للاحتياط)
     float SavedAlpha = 0.0f, SavedBeta = 0.0f;
-
+    bool RestoreSavedCam = false;
     CAnimBlendAssociation* AimAnim;
 
     uint ShootDir1, ShootDir2, ShootDir3, ShootDir4, CamRes;
@@ -125,7 +123,16 @@ struct Main
 
     void OnGameProcess()
     {
-        if (WaitFrames > 0) { WaitFrames--; }
+        if (WaitFrames > 0)
+        {
+            WaitFrames--;
+            if (RestoreSavedCam)
+            {
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+                if (WaitFrames == 0) { RestoreSavedCam = false; }
+            }
+        }
 
         CPlayerPed* Playa = FindPlayerPed();
         if (!Playa) { return; }
@@ -253,10 +260,17 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // لا TakeControl — نترك الكاميرا تحت سيطرة اللعبة
-            // نحفظ الزاوية فقط للاحتياط
-            SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-            SavedBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+            if (!GetModuleHandleA("LCSCarCam.asi"))
+            {
+                currentAlpha += 3.14159265f;
+            }
+            float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+
+            TheCamera.TakeControl(Playa, MODE_FOLLOW_PED, 2, 0);
+
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
+            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -315,8 +329,14 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // لا Restore ولا RestoreWithJumpCut — الكاميرا تبقى تحت سيطرة اللعبة
-        // ولا نغير زاويتها، فتبقى في مكانها
+        SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+        SavedBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
+        RestoreSavedCam = true;
+
+        TheCamera.RestoreWithJumpCut();
+
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+        TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
         WaitFrames = 2;
         ResetVariables();
