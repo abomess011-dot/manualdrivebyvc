@@ -32,11 +32,8 @@ struct Main
     int ShootDelay, Speed, SwitchDelay, WaitFrames;
     float CamOrigY, CamOrigZ;
 
-    // === حالة الكاميرا الحرة ===
-    bool  FreeCamActive = false;      // هل الكاميرا تحت تحكمنا الكامل
-    float FreeCamAlpha = 0.0f;        // الزاوية الأفقية الحالية
-    float FreeCamBeta  = 0.0f;        // الزاوية الرأسية الحالية
-    float MouseSensitivity = 0.005f;  // حساسية الماوس
+    // حفظ الزاوية أثناء التصويب (للاحتياط)
+    float SavedAlpha = 0.0f, SavedBeta = 0.0f;
 
     CAnimBlendAssociation* AimAnim;
 
@@ -124,7 +121,6 @@ struct Main
         HoldAim = 3;
         Driveby = false;
         AimAnim = nullptr;
-        FreeCamActive = false;
     }
 
     void OnGameProcess()
@@ -135,50 +131,9 @@ struct Main
         if (!Playa) { return; }
         CPad* PlayaPad = CPad::GetPad(0);
 
-        // === إذا كنا في وضع الكاميرا الحرة (تحكم كامل) ===
-        if (FreeCamActive)
-        {
-            if (!Playa->m_bInVehicle || Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
-            {
-                // خرج من المركبة أو حالة غير صالحة — أنهِ الكاميرا الحرة
-                FreeCamActive = false;
-                if (Driveby) { ResetDriveby(); }
-                TheCamera.Restore();
-                return;
-            }
-
-            // اقرأ إدخال الماوس وحرّك الكاميرا
-            float mouseX = CPad::NewMouseControllerState.x;
-            float mouseY = CPad::NewMouseControllerState.y;
-            FreeCamAlpha += mouseX * MouseSensitivity;
-            FreeCamBeta  += mouseY * MouseSensitivity;
-
-            // حدّد المدى الرأسي
-            if (FreeCamBeta >  1.5f) FreeCamBeta =  1.5f;
-            if (FreeCamBeta < -1.5f) FreeCamBeta = -1.5f;
-
-            // طبّق الزاوية على الكاميرا النشطة
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = FreeCamAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle  = FreeCamBeta;
-
-            // إذا ضغط RMB، ابدأ التصويب (DrivebyFunc سيتولى الأمر)
-            if (Aiming())
-            {
-                // لا ننهي FreeCamActive هنا — DrivebyFunc سيستدعي TakeControl
-                // لكننا نحتاج إلى حفظ الزاوية الحالية لبدء التصويب منها
-                // DrivebyFunc سيقرأ Alpha/Beta الحالية
-            }
-        }
-
-        // === الفحوصات الأساسية ===
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
             if (Driveby) { ResetDriveby(); }
-            if (FreeCamActive)
-            {
-                FreeCamActive = false;
-                TheCamera.Restore();
-            }
             return;
         }
 
@@ -298,25 +253,10 @@ struct Main
             patch::Nop(0x4F014A, 2, true);
 #endif
 
-            // اقرأ الزاوية الحالية للكاميرا (التي قد تكون تحت سيطرة اللعبة أو FreeCam)
-            float currentAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-            if (!GetModuleHandleA("LCSCarCam.asi"))
-            {
-                currentAlpha += 3.14159265f;
-            }
-            float currentBeta = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-
-            // استخدم MODE_FIXED بدل MODE_FOLLOW_PED للحفاظ على الزاوية
-            TheCamera.TakeControl(Playa, MODE_FIXED, 2, 0);
-
-            // طبّق الزاوية المحفوظة
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = currentAlpha;
-            TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = currentBeta;
-
-            // حفظ الزاوية في FreeCam للاستخدام لاحقاً
-            FreeCamAlpha = currentAlpha;
-            FreeCamBeta  = currentBeta;
-            FreeCamActive = true;
+            // لا TakeControl — نترك الكاميرا تحت سيطرة اللعبة
+            // نحفظ الزاوية فقط للاحتياط
+            SavedAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
+            SavedBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
 
 #ifdef GTAVC
             Playa->SetCurrentWeapon(WepInfo->m_WeaponSlot);
@@ -325,7 +265,6 @@ struct Main
 #endif
             Driveby = true;
         }
-
 #ifdef GTAVC
         Playa->RemoveInCarAnims(true);
         AimAnim = CAnimManager::BlendAnimation(Playa->m_pRwClump, WepInfo->m_nAnimToPlay, ANIM_COLT45_COLT45_FIRE, 8.0f);
@@ -376,17 +315,11 @@ struct Main
             AimAnim->m_fSpeed = 100.0f;
         }
 
-        // حفظ الزاوية الحالية في FreeCam
-        FreeCamAlpha = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle;
-        FreeCamBeta  = TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle;
-
-        // لا نستدعي Restore() — نستمر في TakeControl(MODE_FIXED)
-        // الكاميرا تبقى في مكانها، واللاعب يمكنه تحريكها بالماوس
-        // FreeCamActive يبقى true
+        // لا Restore ولا RestoreWithJumpCut — الكاميرا تبقى تحت سيطرة اللعبة
+        // ولا نغير زاويتها، فتبقى في مكانها
 
         WaitFrames = 2;
         ResetVariables();
-        FreeCamActive = true; // ResetVariables أعاد تعيينه إلى false
     }
 
     void WepSwitch(CPlayerPed* Playa, int slot, int step)
@@ -404,11 +337,6 @@ struct Main
             {
                 Playa->SetCurrentWeapon(slot);
                 SwitchDelay = CTimer::m_snTimeInMilliseconds;
-                if (FreeCamActive)
-                {
-                    FreeCamActive = false;
-                    TheCamera.Restore();
-                }
                 return;
             }
         }
