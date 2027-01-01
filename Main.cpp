@@ -372,7 +372,7 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-        WaitFrames = 0;
+        WaitFrames = 16;
         ResetVariables();
     }
 
