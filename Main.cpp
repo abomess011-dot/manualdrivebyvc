@@ -1,4 +1,5 @@
 #include <plugin.h> // Plugin-SDK version 1002 from 2025-12-09 23:18:09
+#include <cmath>
 #include "Settings.h"
 #include "CCamera.h"
 #include "CWorld.h"
@@ -50,10 +51,10 @@ struct Main
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
         Events::drawingEvent += [this] {
-            if (RestoreSavedCam)
+            if (RestoreSavedCam && !Driveby)
             {
-               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-               TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
             }
         };
     }
@@ -133,12 +134,6 @@ struct Main
         if (WaitFrames > 0)
         {
             WaitFrames--;
-            if (RestoreSavedCam)
-            {
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-                if (WaitFrames == 0) { RestoreSavedCam = false; }
-            }
         }
 
         CPlayerPed* Playa = FindPlayerPed();
@@ -147,8 +142,33 @@ struct Main
 
         if (Playa->m_pArrestingCop != nullptr || Playa->m_fHealth <= 0 || PlayaPad->DisablePlayerControls || !Playa->m_bInVehicle || Playa->m_ePedState == PEDSTATE_DRAGGED_FROM_CAR || Playa->m_ePedState == PEDSTATE_EXIT_THE_CAR)
         {
+            RestoreSavedCam = false;
             if (Driveby) { ResetDriveby(); }
             return;
+        }
+
+        // إبقاء الكاميرا في زاويتها أثناء القيادة والوقوف مع السماح بتحريك الفأرة بحرية تامة
+        if (!Driveby && RestoreSavedCam)
+        {
+            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
+            {
+                RestoreSavedCam = false;
+            }
+            else
+            {
+                float mouseX = CPad::NewMouseControllerState.x;
+                float mouseY = CPad::NewMouseControllerState.y;
+
+                if (std::abs(mouseX) > 0.001f || std::abs(mouseY) > 0.001f)
+                {
+                    SavedAlpha -= mouseX * 0.0025f;
+                    SavedBeta += mouseY * 0.0025f;
+                    SavedBeta = std::fmax(-0.8f, std::fmin(1.2f, SavedBeta));
+                }
+
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
+                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
+            }
         }
 
         CWeapon* Wep = Playa->GetWeapon();
@@ -187,6 +207,7 @@ struct Main
     {
         if (!Driveby)
         {
+            RestoreSavedCam = false;
 #ifdef GTAVC
             if (!CWorld::Players[0].m_bCanDoDriveBy) { return; }
             CWorld::Players[0].m_bCanDoDriveBy = false;
@@ -347,7 +368,6 @@ struct Main
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
         TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
 
-
         WaitFrames = 2;
         ResetVariables();
     }
@@ -439,30 +459,15 @@ struct Main
 
         if (!FindPlayerPed()->m_bInVehicle) { return; }
 
-        if (!Driveby && KeepCarCamAngle)
+        if (!Driveby)
         {
-            if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
+            if (!CPad::GetPad(0)->GetWeapon() && !CPad::GetPad(0)->GetLookLeft() && !CPad::GetPad(0)->GetLookRight())
             {
-                KeepCarCamAngle = false;
-            }
-            else
-            {
-                auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-                float mouseX = CPad::NewMouseControllerState.x;
-                float mouseY = CPad::NewMouseControllerState.y;
-
-                // تحديث الزاوية المحفوظة بحركة الفأرة مع الحفاظ على ثباتها ومنع سحبها خلف السائق
-                if (std::abs(mouseX) > 0.001f || std::abs(mouseY) > 0.001f)
+                if (FindPlayerPed()->GetWeapon()->m_nAmmoInClip < CWeaponInfo::GetWeaponInfo(FindPlayerPed()->GetWeapon()->m_eWeaponType)->m_nAmountofAmmunition && FindPlayerPed()->GetWeapon()->m_nAmmoTotal > 0)
                 {
-                    SavedCarHoriz -= mouseX * 0.0025f;
-                    SavedCarVert += mouseY * 0.0025f;
-                    // تقييد الزاوية العمودية حتى لا تنقلب الكاميرا رأساً على عقب
-                    SavedVert = std::fmax(-0.8f, std::fmin(1.2f, SavedCarVert));
+                    FindPlayerPed()->GetWeapon()->Reload();
+                    FindPlayerPed()->GetWeapon()->m_eWeaponState = WEAPONSTATE_READY;
                 }
-
-                SetCamHoriz(carCam, SavedCarHoriz);
-                SetCamVert(carCam, SavedCarVert);
-                TheCamera.m_bCamDirectlyBehind = false;
             }
         }
         else
