@@ -50,14 +50,7 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-        Events::drawingEvent += [this] {
-            if (RestoreSavedCam && !Driveby)
-            {
-                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-                cam.m_fHorizontalAngle = SavedAlpha;
-                cam.m_fVerticalAngle = SavedBeta;
-            }
-        };
+       
     }
 
     void ResetVariables()
@@ -157,6 +150,7 @@ struct Main
             }
             else
             {
+                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
                 float mouseX = CPad::NewMouseControllerState.x;
                 float mouseY = CPad::NewMouseControllerState.y;
 
@@ -167,12 +161,9 @@ struct Main
                     SavedBeta = std::fmax(-0.8f, std::fmin(1.2f, SavedBeta));
                 }
 
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fHorizontalAngle = SavedAlpha;
-                TheCamera.m_asCams[TheCamera.m_nActiveCam].m_fVerticalAngle = SavedBeta;
-            }
-            if (RestoreSavedCam && !Driveby)
-            {
-                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
+                // تصفير سرعة الدوران التلقائية لمنع محرك اللعبة من شد الكاميرا وإحداث رعشة
+                cam.m_fHorizontalAngleSpeed = 0.0f;
+                cam.m_fVerticalAngleSpeed = 0.0f;
                 cam.m_fHorizontalAngle = SavedAlpha;
                 cam.m_fVerticalAngle = SavedBeta;
             }            
