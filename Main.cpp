@@ -149,19 +149,22 @@ struct Main
             }
             else
             {
+                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
                 float mouseX = CPad::NewMouseControllerState.x;
                 float mouseY = CPad::NewMouseControllerState.y;
 
-                if (std::abs(mouseX) > 0.001f || std::abs(mouseY) > 0.001f)
+                // إذا كانت الفأرة تتحرك: دع اللعبة تحركها بنعومتها الأصلية واحفظ الزاوية الجديدة
+                if (std::abs(mouseX) > 0.01f || std::abs(mouseY) > 0.01f)
                 {
-                    SavedAlpha -= mouseX * 0.0025f;
-                    SavedBeta += mouseY * 0.0025f;
-                    SavedBeta = std::fmax(-0.8f, std::fmin(1.2f, SavedBeta));
+                    SavedAlpha = cam.m_fHorizontalAngle;
+                    SavedBeta = cam.m_fVerticalAngle;
                 }
-
-                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
-                cam.m_fHorizontalAngle = SavedAlpha;
-                cam.m_fVerticalAngle = SavedBeta;
+                else
+                {
+                    // إذا توقفت الفأرة: ثبّت الزاوية لمنع رجوع الكاميرا خلف السائق أثناء القيادة
+                    cam.m_fHorizontalAngle = SavedAlpha;
+                    cam.m_fVerticalAngle = SavedBeta;
+                }
             }
         }
 
