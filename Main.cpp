@@ -50,7 +50,6 @@ struct Main
         Events::initScriptsEvent += [this] { this->ResetVariables(); };
         Events::gameProcessEvent += [this] { this->ProcessDrivebyReload(); };
         Events::processScriptsEvent += [this] { this->OnGameProcess(); };
-       
     }
 
     void ResetVariables()
@@ -141,7 +140,7 @@ struct Main
             return;
         }
 
-        // إبقاء الكاميرا في زاويتها أثناء القيادة والوقوف مع السماح بتحريك الفأرة بحرية تامة
+        // إبقاء الكاميرا في زاويتها أثناء القيادة والوقوف مع تحريك الفأرة 360 درجة بدون رعشة
         if (!Driveby && RestoreSavedCam)
         {
             if (PlayaPad->GetLookLeft() || PlayaPad->GetLookRight())
@@ -150,7 +149,6 @@ struct Main
             }
             else
             {
-                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
                 float mouseX = CPad::NewMouseControllerState.x;
                 float mouseY = CPad::NewMouseControllerState.y;
 
@@ -161,12 +159,10 @@ struct Main
                     SavedBeta = std::fmax(-0.8f, std::fmin(1.2f, SavedBeta));
                 }
 
-                // تصفير سرعة الدوران التلقائية لمنع محرك اللعبة من شد الكاميرا وإحداث رعشة
-                cam.m_fHorizontalAngleSpeed = 0.0f;
-                cam.m_fVerticalAngleSpeed = 0.0f;
+                auto& cam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
                 cam.m_fHorizontalAngle = SavedAlpha;
                 cam.m_fVerticalAngle = SavedBeta;
-            }            
+            }
         }
 
         CWeapon* Wep = Playa->GetWeapon();
@@ -365,21 +361,20 @@ struct Main
         TheCamera.m_bJust_Switched = false;
         TheCamera.m_bCamDirectlyBehind = false;
 
-        // 3. تشغيل دورة تحديث الكاميرا أولاً حتى ينتهي حسابها الافتراضي خلف السيارة
+        // 3. تشغيل دورة تحديث الكاميرا أولاً
         auto& carCam = TheCamera.m_asCams[TheCamera.m_nActiveCam];
         carCam.m_bResetStatics = false;
         carCam.m_fHorizontalAngle = SavedAlpha;
         carCam.m_fVerticalAngle = SavedBeta;
         TheCamera.Process();
 
-        // 4. الكتابة فوق نتيجة الكاميرا الافتراضية فوراً بعد Process() وقبل رسم أي إطار على الشاشة
+        // 4. الكتابة فوق نتيجة الكاميرا الافتراضية فوراً بعد Process() وقبل رسم أي إطار
         carCam.m_fHorizontalAngle = SavedAlpha;
         carCam.m_fVerticalAngle = SavedBeta;
         carCam.m_vecSource = savedSource;
         carCam.m_vecFront = savedFront;
         carCam.m_vecUp = savedUp;
 
-        // تحديث مصفوفة الكاميرا النهائية (RwCamera) مباشرة لتطابق الزاوية المحفوظة في نفس الإطار
         TheCamera.m_vecGameCamPos = savedSource;
         TheCamera.GetMatrix().at = savedFront;
         TheCamera.GetMatrix().up = savedUp;
